@@ -3,99 +3,14 @@ import { Youtube, AlertCircle, Loader2, Disc3, Search, X, Play, SkipForward, Vol
 import { useRadioStatus, fetchAlbumArt } from '@/hooks/useRadioStatus';
 import { identifyTrack } from '@/utils/songTitle';
 import { useSyncClock } from '@/context/SyncClockContext';
-import { SUPABASE_ANON_KEY } from '@/data/site';
+import { findYouTubeVideo, isValidVideoId } from '@/utils/youtube';
 import Equalizer from './Equalizer';
 
-// ─── Types ─────────────────────────────────────────────────────────────
-
-interface FindResult {
-  videoId: string;
-  title: string;
-  channel: string;
-  source: string;
-}
-
-interface SearchResult {
-  videoIds: string[];
-  query?: string;
-  error?: string;
-  errorType?: string;
-  cached?: boolean;
-  source?: string;
-}
-
 // ─── Validation ─────────────────────────────────────────────────────────
-
-function isValidVideoId(id: string): boolean {
-  if (!id || id.length !== 11) return false;
-  return /^[a-zA-Z0-9_-]{11}$/.test(id);
-}
 
 function buildEmbedUrl(videoId: string, startTime: number = 0): string {
   const start = Math.max(0, Math.floor(startTime));
   return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&controls=1&rel=0&modestbranding=1&start=${start}`;
-}
-
-// ─── Local cache: "artist|title" → videoId ──────────────────────────────
-
-const videoCache = new Map<string, string>();
-const searchPromises = new Map<string, Promise<string[]>>();
-
-// ─── findYouTubeVideo: search public YouTube, NO API key ────────────────
-
-async function findYouTubeVideo(artist: string, title: string, version?: string): Promise<string[]> {
-  const cacheKey = `${artist}|${title}`.toLowerCase();
-  const searchKey = `${artist}::${title}::${version || ''}`.toLowerCase();
-
-  // Check local cache first
-  if (videoCache.has(cacheKey)) {
-    console.log('[YOUTUBE] Cache hit:', cacheKey, '→', videoCache.get(cacheKey));
-    return [videoCache.get(cacheKey)!];
-  }
-
-  // Deduplicate in-flight searches
-  if (searchPromises.has(searchKey)) return searchPromises.get(searchKey)!;
-
-  console.log('[YOUTUBE] Modo: PUBLIC SEARCH / NO API');
-  console.log('[SEARCH] Artista:', artist, '| Título:', title, version ? `| Versão: ${version}` : '');
-
-  const params = new URLSearchParams({ artist, title });
-  if (version) params.set('version', version);
-  const headers: Record<string, string> = {};
-  if (SUPABASE_ANON_KEY) headers['apikey'] = SUPABASE_ANON_KEY;
-
-  const promise = fetch(
-    `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/youtube-search?${params}`,
-    { headers },
-  )
-    .then(async (r) => {
-      const data: SearchResult = await r.json().catch(() => ({ videoIds: [], error: 'parse error', errorType: 'PARSER_ERROR' }));
-
-      if (data.error) {
-        console.error('[SEARCH_FAILED]', data.errorType, data.error);
-      }
-
-      const ids = (data.videoIds || []).filter(isValidVideoId);
-
-      if (ids.length > 0) {
-        console.log('[SEARCH] Resultado encontrado');
-        console.log('[VIDEO] VIDEO_ID:', ids[0]);
-        // Cache the first result locally
-        videoCache.set(cacheKey, ids[0]);
-        console.log('[YOUTUBE] Armazenado em cache:', cacheKey, '→', ids[0]);
-      } else {
-        console.error('[NO_PUBLIC_RESULT] Nenhum vídeo encontrado');
-      }
-
-      return ids;
-    })
-    .catch((err) => {
-      console.error('[NETWORK_ERROR]', err);
-      return [];
-    });
-
-  searchPromises.set(searchKey, promise);
-  return promise;
 }
 
 // ─── updateEmbeddedYouTubePlayer: load videoId into the iframe ─────────

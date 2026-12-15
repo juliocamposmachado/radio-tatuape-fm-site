@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Music, Radio, Disc3, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Music, Radio, Disc3, ArrowLeft } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 import { useSeo, BASE_URL } from '@/hooks/useSeo';
 import { RADIO } from '@/data/site';
@@ -38,12 +38,17 @@ export default function SongPage({ artistSlug, trackSlug }: { artistSlug: string
         .eq('slug', trackSlug)
         .maybeSingle();
 
-      if (error || !data) {
-        setTrack(null);
-      } else if ((data as any).artists?.slug !== artistSlug) {
+      const rawArtists = (
+        data as unknown as {
+          artists?: { slug: string; name: string } | Array<{ slug: string; name: string }>;
+        } | null
+      )?.artists;
+      const artistRelation = Array.isArray(rawArtists) ? rawArtists[0] : rawArtists;
+
+      if (error || !data || !artistRelation || artistRelation.slug !== artistSlug) {
         setTrack(null);
       } else {
-        setTrack(data as TrackData);
+        setTrack({ ...data, artists: artistRelation } as unknown as TrackData);
       }
       setLoading(false);
     })();

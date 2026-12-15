@@ -1,0 +1,435 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { VolumeX, Youtube } from 'lucide-react';
+import { useRadioStatus } from '@/hooks/useRadioStatus';
+import { useSyncClock } from '@/context/SyncClockContext';
+import { identifyTrack } from '@/utils/songTitle';
+import { findYouTubeVideo } from '@/utils/youtube';
+
+interface NetworkInformationLike extends EventTarget {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+let youtubeApiPromise: Promise<void> | null = null;
+
+function loadYouTubeApi(): Promise<void> {
+  if (window.YT?.Player) return Promise.resolve();
+  if (youtubeApiPromise) return youtubeApiPromise;
+
+  youtubeApiPromise = new Promise<void>((resolve, reject) => {
+    const previous = window.onYouTubeIframeAPIReady;
+    const timeout = window.setTimeout(() => {
+      if (window.YT?.Player) resolve();
+      else reject(new Error('YouTube IFrame API timeout'));
+    }, 12000);
+
+    window.onYouTubeIframeAPIReady = () => {
+      window.clearTimeout(timeout);
+      previous?.();
+      resolve();
+    };
+
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error('YouTube IFrame API failed to load'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return youtubeApiPromise;
+}
+
+function canUseBackgroundVideo(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+
+  const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+  if (connection?.saveData) return false;
+  if (connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return false;
+
+  return true;
+}
+
+/**
+ * Fundo em vídeo do hero: o clipe da faixa que está no ar, mudo, em loop,
+ * atrás do título e dos botões. Se não houver vídeo incorporável, o hero
+ * continua com o fundo gráfico atual. O vídeo pausa fora da tela, com a
+ * aba oculta, em economia de dados ou com movimento reduzido.
+ */
+export default function HeroVideoBackground() {
+  const { metadata } = useRadioStatus();
+  const { getTrackElapsedTime, clock } = useSyncClock();
+
+  const track = useMemo(() => identifyTrack(metadata.currentSong), [metadata.currentSong]);
+  const artist = track.artist || '';
+  const title = track.title || '';
+  const version = track.version || '';
+  const trackKey =
+    metadata.online && (artist || title)
+      ? `${artist}|${title}|${version}`.toLowerCase()
+      : '';
+
+  const [allowed, setAllowed] = useState(false);
+  const [apiReady, setApiReady] = useState(false);
+  const [documentVisible, setDocumentVisible] = useState(
+    () => typeof document === 'undefined' || !document.hidden,
+  );
+  const [heroVisible, setHeroVisible] = useState(true);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [queue, setQueue] = useState<string[]>([]);
+  const [index, setIndex] = useState(0);
+  const [playerReady, setPlayerReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const activeVideoId = queue[index] || null;
+  const shouldPlay = allowed && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
+
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YT.Player | null>(null);
+  const queueRef = useRef<string[]>([]);
+  const indexRef = useRef(0);
+  const shouldPlayRef = useRef(false);
+  const playingRef = useRef(false);
+  const loadedVideoRef = useRef<string | null>(null);
+  const searchTokenRef = useRef(0);
+  const loadTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  useEffect(() => {
+    shouldPlayRef.current = shouldPlay;
+  }, [shouldPlay]);
+
+  useEffect(() => {
+    playingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  const clearLoadTimeout = useCallback(() => {
+    if (loadTimeoutRef.current !== null) {
+      window.clearTimeout(loadTimeoutRef.current);
+      loadTimeoutRef.current = null;
+    }
+  }, []);
+
+  const tryNextVideo = useCallback(() => {
+    const next = indexRef.current + 1;
+    if (next < queueRef.current.length) {
+      indexRef.current = next;
+      setIndex(next);
+      setIsPlaying(false);
+      playingRef.current = false;
+    } else {
+      setFailed(true);
+      setIsPlaying(false);
+      playingRef.current = false;
+      try {
+        playerRef.current?.pauseVideo();
+      } catch {
+        // O fallback visual já cobre a falha do embed.
+      }
+    }
+  }, []);
+
+  const armLoadTimeout = useCallback(
+    (videoId: string) => {
+      clearLoadTimeout();
+      loadTimeoutRef.current = window.setTimeout(() => {
+        if (
+          loadedVideoRef.current === videoId &&
+          !playingRef.current &&
+          shouldPlayRef.current
+        ) {
+          tryNextVideo();
+        }
+      }, 12000);
+    },
+    [clearLoadTimeout, tryNextVideo],
+  );
+
+  // Permissão de performance/acessibilidade. A checagem inicial espera um
+  // instante ocioso para não disputar com o primeiro desenho do hero.
+  useEffect(() => {
+    const update = () => setAllowed(canUseBackgroundVideo());
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+    if (idleWindow.requestIdleCallback) {
+      idleId = idleWindow.requestIdleCallback(update, { timeout: 1200 });
+    } else {
+      timeoutId = window.setTimeout(update, 450);
+    }
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+    motionQuery.addEventListener('change', update);
+    connection?.addEventListener('change', update);
+
+    return () => {
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      motionQuery.removeEventListener('change', update);
+      connection?.removeEventListener('change', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => setDocumentVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const element = wrapRef.current;
+    if (!element) return;
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect) setSize({ width: rect.width, height: rect.height });
+    });
+    resizeObserver.observe(element);
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => setHeroVisible(Boolean(entries[0]?.isIntersecting)),
+      { threshold: 0.03 },
+    );
+    intersectionObserver.observe(element);
+
+    return () => {
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    loadYouTubeApi()
+      .then(() => {
+        if (!cancelled) setApiReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed]);
+
+  // Busca o vídeo da faixa atual com o mesmo mecanismo do Player Visual.
+  useEffect(() => {
+    if (!allowed || !trackKey) {
+      setQueue([]);
+      queueRef.current = [];
+      setIndex(0);
+      indexRef.current = 0;
+      setFailed(false);
+      setIsPlaying(false);
+      playingRef.current = false;
+      return;
+    }
+
+    const token = ++searchTokenRef.current;
+    setFailed(false);
+    setIsPlaying(false);
+    playingRef.current = false;
+    setQueue([]);
+    queueRef.current = [];
+    setIndex(0);
+    indexRef.current = 0;
+
+    findYouTubeVideo(artist, title, version).then((ids) => {
+      if (token !== searchTokenRef.current) return;
+      queueRef.current = ids;
+      setQueue(ids);
+      setIndex(0);
+      indexRef.current = 0;
+      setFailed(ids.length === 0);
+    });
+  }, [allowed, trackKey, artist, title, version]);
+
+  // Cria o player uma vez. Troca de faixa reutiliza o mesmo iframe.
+  useEffect(() => {
+    if (!apiReady || !allowed || !activeVideoId || playerRef.current || !hostRef.current) return;
+
+    const target = document.createElement('div');
+    target.className = 'h-full w-full';
+    hostRef.current.replaceChildren(target);
+    loadedVideoRef.current = activeVideoId;
+
+    const player = new window.YT.Player(target, {
+      videoId: activeVideoId,
+      playerVars: {
+        autoplay: 1,
+        mute: 1,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        loop: 1,
+        playlist: activeVideoId,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0,
+        enablejsapi: 1,
+        origin: window.location.origin,
+        vq: 'small',
+      },
+      events: {
+        onReady: (event) => {
+          setPlayerReady(true);
+          event.target.mute();
+          event.target.setPlaybackQuality('small');
+          const iframe = event.target.getIframe();
+          iframe.setAttribute('tabindex', '-1');
+          iframe.setAttribute('aria-hidden', 'true');
+          iframe.setAttribute('title', 'Vídeo de fundo da música ao vivo');
+          if (shouldPlayRef.current) event.target.playVideo();
+          else event.target.pauseVideo();
+        },
+        onStateChange: (event) => {
+          if (event.data === window.YT.PlayerState.PLAYING) {
+            playingRef.current = true;
+            setIsPlaying(true);
+            clearLoadTimeout();
+            event.target.mute();
+            event.target.setPlaybackQuality('small');
+          } else if (event.data === window.YT.PlayerState.ENDED) {
+            event.target.seekTo(0, true);
+            if (shouldPlayRef.current) event.target.playVideo();
+          } else if (event.data === window.YT.PlayerState.PAUSED) {
+            playingRef.current = false;
+            setIsPlaying(false);
+          }
+        },
+        onError: (event) => {
+          console.warn('[HERO VIDEO] embed error', event.data);
+          tryNextVideo();
+        },
+      },
+    });
+
+    playerRef.current = player;
+  }, [apiReady, allowed, activeVideoId, clearLoadTimeout, tryNextVideo]);
+
+  // Troca o vídeo quando a faixa muda; candidatos bloqueados caem para o próximo.
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !playerReady || !activeVideoId) return;
+
+    if (loadedVideoRef.current === activeVideoId) {
+      if (shouldPlay) {
+        player.mute();
+        player.playVideo();
+        armLoadTimeout(activeVideoId);
+      }
+      return;
+    }
+
+    loadedVideoRef.current = activeVideoId;
+    setIsPlaying(false);
+    playingRef.current = false;
+    player.mute();
+
+    const startSeconds = Math.max(0, Math.floor(getTrackElapsedTime() + clock.videoOffset));
+    if (shouldPlayRef.current) {
+      player.loadVideoById({ videoId: activeVideoId, startSeconds, suggestedQuality: 'small' });
+      armLoadTimeout(activeVideoId);
+    } else {
+      player.cueVideoById({ videoId: activeVideoId, startSeconds, suggestedQuality: 'small' });
+    }
+  }, [activeVideoId, playerReady, shouldPlay, getTrackElapsedTime, clock.videoOffset, armLoadTimeout]);
+
+  // Pausa fora da tela/aba oculta e retoma quando o hero volta a ser visível.
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !playerReady) return;
+
+    if (shouldPlay) {
+      player.mute();
+      player.playVideo();
+      if (activeVideoId) armLoadTimeout(activeVideoId);
+    } else {
+      player.pauseVideo();
+      clearLoadTimeout();
+    }
+  }, [shouldPlay, playerReady, activeVideoId, armLoadTimeout, clearLoadTimeout]);
+
+  useEffect(() => {
+    return () => {
+      clearLoadTimeout();
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        // Destruição é só limpeza; a página já está saindo.
+      }
+      playerRef.current = null;
+    };
+  }, [clearLoadTimeout]);
+
+  const frameStyle = useMemo(() => {
+    const width = size.width || window.innerWidth;
+    const height = size.height || window.innerHeight;
+    const aspect = 16 / 9;
+    let frameWidth = width;
+    let frameHeight = width / aspect;
+    if (frameHeight < height) {
+      frameHeight = height;
+      frameWidth = height * aspect;
+    }
+    return {
+      width: `${Math.ceil(frameWidth)}px`,
+      height: `${Math.ceil(frameHeight)}px`,
+    };
+  }, [size]);
+
+  return (
+    <>
+      <div
+        ref={wrapRef}
+        aria-hidden="true"
+        data-hero-video-id={activeVideoId || ''}
+        data-hero-video-playing={isPlaying ? 'true' : 'false'}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div
+          className="hero-video-frame absolute left-1/2 top-1/2"
+          style={{
+            ...frameStyle,
+            transform: 'translate(-50%, -50%) scale(1.06)',
+            opacity: isPlaying ? 1 : 0,
+            transition: 'opacity 900ms ease',
+          }}
+        >
+          <div ref={hostRef} className="h-full w-full" />
+        </div>
+      </div>
+
+      {isPlaying && (artist || title) && (
+        <div className="pointer-events-none absolute bottom-24 left-4 z-10 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-white/15 bg-rock-black/55 px-3 py-1.5 text-white/85 backdrop-blur-sm sm:bottom-8 sm:left-8">
+          <Youtube className="h-3.5 w-3.5 shrink-0 text-rock-red-bright" />
+          <span className="truncate font-condensed text-xs uppercase tracking-wider">
+            {artist}
+            {artist && title ? ' — ' : ''}
+            {title}
+          </span>
+          <VolumeX className="h-3.5 w-3.5 shrink-0 text-white/60" />
+        </div>
+      )}
+    </>
+  );
+}

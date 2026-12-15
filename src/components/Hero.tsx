@@ -2,6 +2,7 @@ import { Play, ChevronDown } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 import Equalizer from './Equalizer';
+import HeroVideoBackground from './HeroVideoBackground';
 
 interface HeroProps {
   onListenLive: () => void;
@@ -29,8 +30,11 @@ export default function Hero({ onListenLive }: HeroProps) {
 
   return (
     <section id="inicio" className="relative flex min-h-screen items-start justify-center overflow-hidden pb-24 pt-36 sm:pt-40">
+      {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
+      <HeroVideoBackground />
+
       {/* Background wave animation */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-30">
+      <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center opacity-15">
         {Array.from({ length: 9 }).map((_, i) => (
           <span
             key={i}
@@ -40,12 +44,12 @@ export default function Hero({ onListenLive }: HeroProps) {
         ))}
       </div>
 
-      {/* Graphite gradient + fine texture */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-rock-black via-rock-graphite/60 to-rock-black" />
-      <div className="texture-noise pointer-events-none absolute inset-0 opacity-[0.05]" />
+      {/* Véu escuro sobre o vídeo: mantém título, texto e botões legíveis */}
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-rock-black/80 via-rock-black/40 to-rock-black/90" />
+      <div className="texture-noise pointer-events-none absolute inset-0 z-[2] opacity-[0.05]" />
 
       {/* Glow */}
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
+      <div className="pointer-events-none absolute left-1/2 top-1/3 z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
 
       <div className="container-rock relative z-10 flex flex-col items-center text-center">
         <p className="section-eyebrow animate-fadeUp">São Paulo • Brasil</p>
@@ -58,7 +62,7 @@ export default function Hero({ onListenLive }: HeroProps) {
           Classic Rock • Hard Rock • Heavy Metal
         </p>
 
-        <p className="mt-6 max-w-2xl text-base text-white/70 animate-fadeUp sm:text-lg">
+        <p className="mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras
           lendárias aos B-Sides que você quase nunca ouve.
         </p>
@@ -68,10 +72,10 @@ export default function Hero({ onListenLive }: HeroProps) {
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
           </button>
-          <button onClick={scrollToRequests} className="btn-rock-ghost w-full text-lg">
+          <button onClick={scrollToRequests} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
             Pedir Música
           </button>
-          <button onClick={scrollToRadio} className="btn-rock-ghost w-full text-lg">
+          <button onClick={scrollToRadio} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
             Conheça a Rádio
           </button>
         </div>
@@ -88,7 +92,7 @@ export default function Hero({ onListenLive }: HeroProps) {
       {/* Scroll hint */}
       <button
         onClick={scrollToRadio}
-        className="absolute bottom-24 left-1/2 -translate-x-1/2 text-white/40 transition hover:text-rock-red sm:bottom-10"
+        className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 text-white/40 transition hover:text-rock-red sm:bottom-10"
         aria-label="Rolar para o player"
       >
         <ChevronDown className="h-6 w-6 animate-bounce" />

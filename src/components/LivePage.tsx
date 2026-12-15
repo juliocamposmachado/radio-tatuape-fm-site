@@ -6,9 +6,11 @@ import Footer from './Footer';
 import RadioPlayer from './RadioPlayer';
 import NowPlaying from './NowPlaying';
 import History from './History';
+import { usePlayer } from '@/context/PlayerContext';
 
 export default function LivePage() {
   const navigate = useNavigate();
+  const { play } = usePlayer();
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -25,6 +27,11 @@ export default function LivePage() {
       if (meta && previousDescription !== null) meta.setAttribute('content', previousDescription);
     };
   }, []);
+
+  function listenLive() {
+    play();
+    document.querySelector('#player-aovivo')?.scrollIntoView({ behavior: 'smooth' });
+  }
 
   function goToRequests() {
     navigate('/');
@@ -48,9 +55,9 @@ export default function LivePage() {
 
   return (
     <div className="min-h-screen bg-rock-black">
-      <Header />
+      <Header onListenLive={listenLive} />
       <main>
-        <section className="relative overflow-hidden pt-28 sm:pt-32">
+        <section id="player-aovivo" className="relative overflow-hidden pt-28 sm:pt-32">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-rock-red/10 via-transparent to-transparent" />
           <div className="container-rock relative">
             <div className="mx-auto mb-10 max-w-2xl text-center">
