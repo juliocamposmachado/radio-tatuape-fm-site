@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { STREAM_HTTP_URL, STREAM_PROXY_URL, SUPABASE_ANON_KEY } from '@/data/site';
+import { STREAM_HTTP_URL } from '@/data/site';
 
 export type PlayerStatus =
   | 'idle'
@@ -42,29 +42,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const retryCount = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Build the source URL. Prefer the Supabase stream-proxy (CORS-safe),
-  // but fall back to the official Icecast HTTPS stream if the proxy env
-  // isn't configured.
-  const sourceUrl = useMemo(() => {
-    if (STREAM_PROXY_URL && SUPABASE_ANON_KEY) {
-      return STREAM_PROXY_URL;
-    }
-    return STREAM_HTTP_URL;
-  }, []);
-
-  const isProxy = sourceUrl === STREAM_PROXY_URL;
+  // Playback direto do servidor proprio (Icecast via Funnel). Sem proxy:
+  // o audio nao pede CORS (sem crossOrigin), entao o navegador toca direto.
+  const sourceUrl = STREAM_HTTP_URL;
 
   // Initialise the audio element once.
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'none';
-    // CORS mode only through the proxy (it sends CORS headers). Direct
-    // Icecast playback must not request CORS, or the browser blocks it.
-    if (isProxy) {
-      audio.crossOrigin = 'anonymous';
-    } else {
-      audio.removeAttribute('crossorigin');
-    }
+    // Sem crossOrigin: o Icecast nao manda CORS e o navegador bloquearia
+    // o audio se pedissemos. Playback direto nao precisa de CORS.
+    audio.removeAttribute('crossorigin');
     audioRef.current = audio;
 
     const onPlaying = () => {
@@ -127,9 +115,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
 
     // Re-arm the source on each play attempt so a dropped connection reconnects cleanly.
-    // HTMLAudioElement cannot set custom headers, so the anon key is passed as a
-    // query param and the edge function forwards it as the apikey header.
-    const url = isProxy ? `${sourceUrl}?apikey=${encodeURIComponent(SUPABASE_ANON_KEY)}` : sourceUrl;
+    const url = sourceUrl;
     if (!audio.src || audio.src === '' || audio.src === window.location.href) {
       audio.src = url;
     } else if (audio.src !== url) {

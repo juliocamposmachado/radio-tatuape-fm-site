@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RADIO_STATUS_URL, SUPABASE_ANON_KEY } from '@/data/site';
+import { RADIO_STATUS_URL } from '@/data/site';
 import { normalizeSongTitle, parseSong, identifyTrack } from '@/utils/songTitle';
 import type { TrackInfo } from '@/utils/songTitle';
 
@@ -204,9 +204,7 @@ export function useRadioStatus() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (SUPABASE_ANON_KEY) headers['apikey'] = SUPABASE_ANON_KEY;
-      const resp = await fetch(RADIO_STATUS_URL, { headers });
+      const resp = await fetch(RADIO_STATUS_URL);
       if (!resp.ok) throw new Error('fetch failed');
       const data: RadioMetadata = await resp.json();
       // Guards against known radio-status defects (2026-12-14): the edge

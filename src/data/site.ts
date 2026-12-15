@@ -7,22 +7,18 @@ export const STREAM_HTTP_URL =
   'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
 
 /**
- * Playback goes through a Supabase Edge Function (stream-proxy) which
- * fetches the official Icecast stream and re-serves it with CORS headers,
- * so the player's crossOrigin mode and reconnect logic keep working.
- * The function is public (verify_jwt = false) but still requires the anon
- * key in the Authorization / apikey header.
+ * Chave anon do Supabase — ainda usada pelas funcoes de letras/YouTube e
+ * pelo registro de faixas (banco de "Mais Tocadas"). O player e o status
+ * nao dependem mais do Supabase (2026-12-15).
  */
-function buildProxyUrl(): string {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-  return `${supabaseUrl}/functions/v1/stream-proxy`;
-}
-
-export const STREAM_PROXY_URL = buildProxyUrl();
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-/** HTTPS endpoint that returns Icecast metadata (now/listeners/history). */
-export const RADIO_STATUS_URL = `${import.meta.env.VITE_SUPABASE_URL || ''}/functions/v1/radio-status`;
+/**
+ * Status ao vivo no servidor proprio (VM): replica o JSON da antiga Edge
+ * Function radio-status, com CORS aberto. Fonte: Icecast local.
+ */
+export const RADIO_STATUS_URL =
+  'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
 
 export const RADIO = {
   name: 'Rádio Tatuapé FM',
