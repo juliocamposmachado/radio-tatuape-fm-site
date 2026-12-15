@@ -120,7 +120,7 @@ export function TeamSection() {
             <div className="relative mx-auto mb-5 flex h-28 w-28 items-center justify-center rounded-full border-4 border-rock-metal bg-rock-black p-1.5 shadow-glow">
               <span className="absolute inset-1 rounded-full border border-rock-red/50" />
               <img
-                src="/logo_site_radio_tatuape_fm_.png"
+                src={import.meta.env.BASE_URL + 'logo_site_radio_tatuape_fm_.png'}
                 alt="DJ Muse — Rádio Tatuapé FM"
                 className="relative h-full w-full rounded-full object-contain"
               />

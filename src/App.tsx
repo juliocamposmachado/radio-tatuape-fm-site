@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
-import { PlayerProvider } from '@/context/PlayerContext';
+import { PlayerProvider, usePlayer } from '@/context/PlayerContext';
 import { SyncClockProvider } from '@/context/SyncClockContext';
 import { useTrackRegistration } from '@/hooks/useTrackRegistration';
 import { useSeo, BASE_URL } from '@/hooks/useSeo';
@@ -47,7 +47,10 @@ function HomePage() {
     },
   });
 
+  const { play } = usePlayer();
+
   function openPlayer() {
+    play();
     setModalOpen(true);
     document.querySelector('#radio')?.scrollIntoView({ behavior: 'smooth' });
   }

@@ -24,7 +24,8 @@ export default function RadioPlayer() {
   const isOffline = status === 'offline' || status === 'error';
 
   const current = parseSong(metadata.currentSong);
-  const previousRaw = metadata.history?.[0] || '';
+  // A primeira do historico pode ser a faixa atual (historico local recem-semeado).
+  const previousRaw = (metadata.history || []).find((h) => h && h !== metadata.currentSong) || '';
   const previous = parseSong(previousRaw);
   const hasCurrent = Boolean(current.artist || current.title);
   const hasPrevious = Boolean(previous.artist || previous.title);
@@ -106,7 +107,7 @@ export default function RadioPlayer() {
           <div className="relative mb-5 flex h-28 w-28 items-center justify-center rounded-full border-4 border-rock-metal bg-rock-black p-1.5 shadow-[0_0_45px_rgba(225,6,0,0.45)] sm:h-40 sm:w-40">
             <span className="absolute inset-1 animate-pulseGlow rounded-full border border-rock-red/60" />
             <img
-              src="/logo_site_radio_tatuape_fm_.png"
+              src={import.meta.env.BASE_URL + 'logo_site_radio_tatuape_fm_.png'}
               alt="Logo da Rádio Tatuapé FM"
               className="relative h-full w-full rounded-full object-contain"
             />

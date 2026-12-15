@@ -67,7 +67,7 @@ const EMPTY: RadioMetadata = {
 // 1 wrong / 3 missing → 24 correct / 0 wrong / 1 missing (the SFA
 // commercial, which correctly falls back to the station disc).
 
-const JULIETTE_COVER = '/juliette-cover.jpg';
+const JULIETTE_COVER = import.meta.env.BASE_URL + 'juliette-cover.jpg';
 
 function normalizeForMatch(s: string): string {
   return (s || '')
