@@ -46,7 +46,7 @@ export default function RequestSong() {
       lines.push(`Música: ${musica.trim()}${artista.trim() ? ` — ${artista.trim()}` : ''}`);
       if (recado.trim()) lines.push(recado.trim());
     }
-    lines.push('(Pedido pelo site radiotatuapefm.bolt.host)');
+    lines.push('(Pedido pelo site da Rádio Tatuapé FM)');
     window.open(whatsappLink(lines.join('\n')), '_blank', 'noopener,noreferrer');
     setSent(true);
   }

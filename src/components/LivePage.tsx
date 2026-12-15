@@ -34,7 +34,7 @@ export default function LivePage() {
   }
 
   async function shareLive() {
-    const url = 'https://radiotatuapefm.bolt.host/aovivo';
+    const url = 'https://juliocamposmachado.github.io/radio-tatuape-fm-site/aovivo';
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Rádio Tatuapé FM — Ao Vivo', url });

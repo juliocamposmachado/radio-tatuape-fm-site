@@ -51,7 +51,7 @@ export default function NowPlaying() {
 
   async function shareCurrent() {
     const text = `Estou ouvindo ${nowPlaying.artist} — ${nowPlaying.title} na Rádio Tatuapé FM 🎸 O rock não morreu, ele mora aqui!`;
-    const url = 'https://radiotatuapefm.bolt.host/';
+    const url = 'https://juliocamposmachado.github.io/radio-tatuape-fm-site/';
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Rádio Tatuapé FM', text, url });

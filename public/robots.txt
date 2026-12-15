@@ -1,1 +1,3 @@
-User-agent: *Allow: /Sitemap: https://radiotatuapefm.bolt.host/sitemap.xml
+User-agent: *
+Allow: /
+Sitemap: https://juliocamposmachado.github.io/radio-tatuape-fm-site/sitemap.xml

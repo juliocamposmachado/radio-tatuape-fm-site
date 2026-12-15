@@ -3,7 +3,7 @@ import { RADIO } from '@/data/site';
 
 // URL oficial em uso (o domínio .com.br ainda não resolve; quando ele
 // for apontado, basta trocar aqui e no index.html).
-const BASE_URL = 'https://radiotatuapefm.bolt.host';
+const BASE_URL = 'https://juliocamposmachado.github.io/radio-tatuape-fm-site';
 
 interface SeoOptions {
   title?: string;
