@@ -66,7 +66,7 @@ export default function ListenOnline({ onListenLive }: ListenOnlineProps) {
         </div>
 
         {/* Mais jeitos de ouvir e participar */}
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <a
             href="https://tuneyou.com/radio/br/r%C3%A1dio-tatuap%C3%A9-fm"
             target="_blank"
@@ -89,15 +89,34 @@ export default function ListenOnline({ onListenLive }: ListenOnlineProps) {
             <p className="mt-1 text-sm text-white/60">Busque “Tatuapé FM” no TuneIn e favorite.</p>
           </a>
 
+          <a
+            href="https://www.radios.com.br/aovivo/radio-tatuape-fm/186644"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="card-rock flex flex-col items-center p-6 text-center transition hover:border-rock-red/40"
+          >
+            <Radio className="h-8 w-8 text-rock-gold" />
+            <h3 className="mt-3 font-display text-xl tracking-wide text-white">Radios.com.br</h3>
+            <p className="mt-1 text-sm text-white/60">Ouça e vote na Tatuapé FM no maior guia de rádios do Brasil.</p>
+          </a>
+
+          <a
+            href="https://onlineradiobox.com/br/tatuape/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="card-rock flex flex-col items-center p-6 text-center transition hover:border-rock-red/40"
+          >
+            <Globe className="h-8 w-8 text-rock-gold" />
+            <h3 className="mt-3 font-display text-xl tracking-wide text-white">OnlineRadioBox</h3>
+            <p className="mt-1 text-sm text-white/60">Player, grade e favoritos no app OnlineRadioBox.</p>
+          </a>
+
           <div className="card-rock flex flex-col items-center p-6 text-center">
             <Speaker className="h-8 w-8 text-rock-gold" />
             <h3 className="mt-3 font-display text-xl tracking-wide text-white">Alexa</h3>
             <p className="mt-1 text-sm text-white/60">
               Diga: “Alexa, abrir rádio tatuapé rock”
             </p>
-            <span className="mt-2 rounded-full border border-rock-gold/40 bg-rock-gold/10 px-2.5 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-gold">
-              Chegando
-            </span>
           </div>
 
           <a

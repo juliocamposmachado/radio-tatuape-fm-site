@@ -21,7 +21,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
     : RADIO.name;
 
   return (
-    <div className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-rock-graphite/95 backdrop-blur-md">
+    <div className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-rock-graphite/95 backdrop-blur-md lg:left-[72px]">
       {isConnecting && (
         <div className="absolute left-0 top-0 h-0.5 w-full overflow-hidden">
           <div className="h-full w-1/3 animate-marquee bg-rock-red" />

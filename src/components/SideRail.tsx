@@ -38,7 +38,7 @@ const ITEMS: RailItem[] = [
   { label: 'WhatsApp da rádio', icon: MessageCircle, external: 'https://wa.me/5511970603441' },
 ];
 
-const HEADER_OFFSET = 88; // altura do topo fixo (h-20) + respiro
+const HEADER_OFFSET = 140; // MiniPlayer (topo) + Header fixo + respiro
 
 function scrollToSection(id: string) {
   const el = document.getElementById(id);

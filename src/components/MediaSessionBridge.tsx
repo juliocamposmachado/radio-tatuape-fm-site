@@ -21,7 +21,7 @@ export default function MediaSessionBridge({ currentSong, cover }: Props) {
     const { artist, title } = parseSong(currentSong || '');
     const artwork: MediaImage[] = cover
       ? [{ src: cover, sizes: '300x300', type: 'image/jpeg' }]
-      : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }];
+      : [{ src: import.meta.env.BASE_URL + 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }];
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: title || 'Rádio Tatuapé FM ao vivo',

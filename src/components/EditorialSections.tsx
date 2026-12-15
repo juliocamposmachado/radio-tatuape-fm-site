@@ -229,7 +229,17 @@ const LISTEN_SHORTCUTS = [
   {
     label: 'TuneIn',
     hint: 'Busque “Tatuapé FM”',
-    href: 'https://tunein.com/radio/Radio-Tatuape-FM-s360198/',
+    href: 'https://tunein.com/radio/Rádio-Tatuape-FM-s366069/',
+  },
+  {
+    label: 'Radios.com.br',
+    hint: 'Ouça e vote na rádio',
+    href: 'https://www.radios.com.br/aovivo/radio-tatuape-fm/186644',
+  },
+  {
+    label: 'OnlineRadioBox',
+    hint: 'Player e grade no app',
+    href: 'https://onlineradiobox.com/br/tatuape/',
   },
   { label: 'Alexa', hint: '“Alexa, abrir rádio tatuapé rock”', target: '#onde-ouvir' },
   { label: 'Grupo de Ouvintes', hint: 'Pedidos no WhatsApp', href: WHATSAPP_GROUP_URL },
@@ -253,7 +263,7 @@ export function ListenStrip() {
             Ver todas as opções <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
           {LISTEN_SHORTCUTS.map((item) =>
             item.href ? (
               <a

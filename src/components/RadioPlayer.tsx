@@ -4,6 +4,8 @@ import { usePlayer, type PlayerStatus } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { RADIO } from '@/data/site';
 import Equalizer from './Equalizer';
+import MediaSessionBridge from '@/components/MediaSessionBridge';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const STATUS_LABEL: Record<PlayerStatus, string> = {
   idle: 'Pronto para tocar',
@@ -77,6 +79,7 @@ export default function RadioPlayer() {
       id="radio"
       className="relative overflow-hidden rounded-3xl border border-rock-red/25 bg-gradient-to-b from-rock-steel via-rock-graphite to-rock-black p-6 shadow-[0_0_60px_rgba(225,6,0,0.18),0_20px_50px_rgba(0,0,0,0.7)] before:pointer-events-none before:absolute before:inset-x-10 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-rock-red/70 before:to-transparent sm:p-10"
     >
+      <MediaSessionBridge currentSong={metadata.currentSong} cover={albumArt} />
       <div className="texture-noise pointer-events-none absolute inset-0 opacity-[0.04]" />
       {/* Decorative vinyl */}
       <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border border-white/5 opacity-20 sm:h-80 sm:w-80">
@@ -303,6 +306,7 @@ export default function RadioPlayer() {
           <p className="font-condensed text-xs uppercase tracking-wider text-white/30">
             Atalhos: Espaço = tocar/pausar · M = mudo
           </p>
+          <InstallAppButton className="mt-2" />
         </div>
 
         {/* Error / offline retry */}

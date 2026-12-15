@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Menu, X, Play, Radio } from 'lucide-react';
+import InstallAppButton from '@/components/InstallAppButton';
 import { Link, useNavigate } from 'react-router-dom';import { NAV_LINKS, RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 
@@ -27,7 +28,7 @@ export default function Header({ onListenLive }: HeaderProps) {
 
   return (
     <header
-      className={`fixed inset-x-0 top-14 z-40 transition-all duration-300 sm:top-16 ${
+      className={`fixed inset-x-0 top-14 z-40 transition-all duration-300 sm:top-16 lg:left-[72px] ${
         scrolled
           ? 'border-b border-rock-red/20 bg-rock-black/95 shadow-[0_8px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl'
           : 'border-b border-transparent bg-rock-black/40 backdrop-blur-sm'
@@ -48,7 +49,8 @@ export default function Header({ onListenLive }: HeaderProps) {
         </button>
 
         {/* Desktop nav */}
-        <nav className="hidden items-center gap-7 lg:flex">
+        {/* Navegacao desktop: trilho lateral (SideRail). Links do topo so no menu mobile. */}
+        <nav className="hidden">
           {NAV_LINKS.map((link) => (
             <button
               key={link.href}
@@ -92,6 +94,7 @@ export default function Header({ onListenLive }: HeaderProps) {
                 {link.label}
               </button>
             ))}             <Link to="/aovivo" onClick={() => setOpen(false)} className="flex items-center gap-2 border-b border-white/5 py-4 font-condensed text-base font-semibold uppercase tracking-wider text-rock-red-bright"><span className="h-2 w-2 animate-pulse rounded-full bg-rock-red" />AO VIVO</Link><button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button><button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>             <button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button>             <button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>          <Link to="/aovivo" className="nav-link flex items-center gap-1.5 py-2 font-semibold text-rock-red-bright"><span className="h-2 w-2 animate-pulse rounded-full bg-rock-red" />AO VIVO</Link><button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button><button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>
+            <InstallAppButton className="mt-4 w-full justify-center" />
             <button
               onClick={() => {
                 setOpen(false);

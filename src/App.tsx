@@ -7,6 +7,7 @@ import { useTrackRegistration } from '@/hooks/useTrackRegistration';
 import { useSeo, BASE_URL } from '@/hooks/useSeo';
 import { RADIO } from '@/data/site';
 import Header from '@/components/Header';
+import SideRail from '@/components/SideRail';
 import Hero from '@/components/Hero';
 import RadioPlayer from '@/components/RadioPlayer';
 import NowPlaying from '@/components/NowPlaying';
@@ -141,12 +142,15 @@ export default function App() {
       <PlayerProvider>
         <SyncClockProvider>
           <ScrollToTop />
+          <SideRail />
+          <div className="lg:pl-[72px]">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/musica/:artistSlug/:trackSlug" element={<SongPageWrapper />} />
             <Route path="/artista/:artistSlug" element={<ArtistPageWrapper />} />
             <Route path="/aovivo" element={<LivePage />} />            <Route path="*" element={<HomePage />} />
           </Routes>
+          </div>
         </SyncClockProvider>
       </PlayerProvider>
     </BrowserRouter>
