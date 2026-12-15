@@ -20,6 +20,10 @@ export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 export const RADIO_STATUS_URL =
   'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
 
+/** API da Jukebox (pedidos pagos via Pix) no servidor proprio (VM). */
+export const JUKEBOX_API_URL =
+  'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/jukebox';
+
 export const RADIO = {
   name: 'Rádio Tatuapé FM',
   slogan: 'O Rock não morreu. Ele mora aqui!',
@@ -38,6 +42,7 @@ export const NAV_LINKS = [
   { label: 'Início', href: '#inicio' },
   { label: 'Rádio', href: '#radio' },
   { label: 'Pedidos', href: '#pedidos' },
+  { label: 'Jukebox', href: '#jukebox' },
   { label: 'Programação', href: '#programacao' },
   { label: 'Mais Tocadas', href: '#mais-tocadas' },
   { label: 'Sobre', href: '#sobre' },

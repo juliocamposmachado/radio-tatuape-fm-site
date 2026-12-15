@@ -12,6 +12,7 @@ import Hero from '@/components/Hero';
 import RadioPlayer from '@/components/RadioPlayer';
 import NowPlaying from '@/components/NowPlaying';
 import RequestSong from '@/components/RequestSong';
+import Jukebox from '@/components/Jukebox';
 import TopTracks from '@/components/TopTracks';
 import YouTubePlayer from '@/components/YouTubePlayer';
 import LyricsPlayer from '@/components/LyricsPlayer';
@@ -77,7 +78,7 @@ function HomePage() {
 
         <NowPlaying />
 
-        <ListenStrip />        <NewsSection />        <RequestSong />        <PromoSection />
+        <ListenStrip />        <Jukebox />        <NewsSection />        <RequestSong />        <PromoSection />
 
         <Genres />
 
