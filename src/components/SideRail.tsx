@@ -80,16 +80,16 @@ export default function SideRail() {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed inset-y-0 left-0 z-40 hidden w-[72px] flex-col items-center gap-1 overflow-y-auto border-r border-white/10 bg-zinc-950/95 py-4 backdrop-blur lg:flex"
+      className="fixed inset-y-0 left-0 z-40 hidden w-[72px] flex-col items-center gap-0.5 border-r border-white/10 bg-zinc-950/95 py-3 backdrop-blur lg:flex"
     >
       <button
         type="button"
         onClick={() => go(ITEMS[0])}
         aria-label="Rádio Tatuapé FM — voltar ao início"
-        className="group relative mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600/15 ring-1 ring-red-500/40 transition hover:bg-red-600/30"
+        className="group relative mb-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600/15 ring-1 ring-red-500/40 transition hover:bg-red-600/30"
       >
         <Radio className="h-5 w-5 text-red-500" />
-        <span className="pointer-events-none absolute left-full ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+        <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
           Rádio Tatuapé FM
         </span>
       </button>
@@ -103,7 +103,7 @@ export default function SideRail() {
             type="button"
             onClick={() => go(item)}
             aria-label={item.label}
-            className={`group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
+            className={`group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
               active
                 ? 'bg-red-600 text-white'
                 : item.highlight
@@ -115,7 +115,7 @@ export default function SideRail() {
             {item.highlight && !active && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full bg-red-500" />
             )}
-            <span className="pointer-events-none absolute left-full ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
               {item.label}
             </span>
           </button>
@@ -128,10 +128,10 @@ export default function SideRail() {
             type="button"
             onClick={promptInstall}
             aria-label="Instalar o app da rádio"
-            className="group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-white/10 hover:text-white"
           >
             <Download className="h-5 w-5" />
-            <span className="pointer-events-none absolute left-full ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
               Instalar o app
             </span>
           </button>

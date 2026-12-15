@@ -22,7 +22,8 @@ export default function NowPlaying() {
   const { status } = usePlayer();
   const isPlaying = status === 'playing';
 
-  const previousRaw = metadata.history?.[0] || '';
+  // A primeira do historico pode ser a faixa atual (historico local recem-semeado).
+  const previousRaw = (metadata.history || []).find((h) => h && h !== metadata.currentSong) || '';
   const previous = parseSong(previousRaw);
   const hasCurrent = Boolean(nowPlaying.artist || nowPlaying.title);
   const hasPrevious = Boolean(previous.artist || previous.title);
