@@ -127,6 +127,7 @@
     height: 100%;
     border: 0;
     pointer-events: none;
+    filter: saturate(1.12) contrast(1.06) brightness(0.92);
   }
 }
 

@@ -45,7 +45,8 @@ export default function Hero({ onListenLive }: HeroProps) {
       </div>
 
       {/* Véu escuro sobre o vídeo: mantém título, texto e botões legíveis */}
-      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-rock-black/80 via-rock-black/40 to-rock-black/90" />
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-rock-black/70 via-rock-black/25 to-rock-black/85" />
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.38),transparent_68%)]" />
       <div className="texture-noise pointer-events-none absolute inset-0 z-[2] opacity-[0.05]" />
 
       {/* Glow */}

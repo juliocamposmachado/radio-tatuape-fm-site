@@ -142,7 +142,7 @@ export default function HeroVideoBackground() {
   }, []);
 
   const armLoadTimeout = useCallback(
-    (videoId: string) => {
+    (videoId: string, delay = 7000) => {
       clearLoadTimeout();
       loadTimeoutRef.current = window.setTimeout(() => {
         if (
@@ -152,7 +152,7 @@ export default function HeroVideoBackground() {
         ) {
           tryNextVideo();
         }
-      }, 12000);
+      }, delay);
     },
     [clearLoadTimeout, tryNextVideo],
   );
@@ -254,11 +254,12 @@ export default function HeroVideoBackground() {
 
     findYouTubeVideo(artist, title, version).then((ids) => {
       if (token !== searchTokenRef.current) return;
-      queueRef.current = ids;
-      setQueue(ids);
+      const limitedIds = ids.slice(0, 12);
+      queueRef.current = limitedIds;
+      setQueue(limitedIds);
       setIndex(0);
       indexRef.current = 0;
-      setFailed(ids.length === 0);
+      setFailed(limitedIds.length === 0);
     });
   }, [allowed, trackKey, artist, title, version]);
 
@@ -314,6 +315,16 @@ export default function HeroVideoBackground() {
           } else if (event.data === window.YT.PlayerState.PAUSED) {
             playingRef.current = false;
             setIsPlaying(false);
+          } else if (
+            (event.data === window.YT.PlayerState.CUED ||
+              event.data === window.YT.PlayerState.UNSTARTED) &&
+            shouldPlayRef.current &&
+            loadedVideoRef.current
+          ) {
+            // Alguns embeds bloqueados não disparam erro: ficam parados em
+            // CUED/UNSTARTED. Damos uma chance curta e partimos ao próximo.
+            event.target.playVideo();
+            armLoadTimeout(loadedVideoRef.current, 4500);
           }
         },
         onError: (event) => {
@@ -324,7 +335,7 @@ export default function HeroVideoBackground() {
     });
 
     playerRef.current = player;
-  }, [apiReady, allowed, activeVideoId, clearLoadTimeout, tryNextVideo]);
+  }, [apiReady, allowed, activeVideoId, clearLoadTimeout, tryNextVideo, armLoadTimeout]);
 
   // Troca o vídeo quando a faixa muda; candidatos bloqueados caem para o próximo.
   useEffect(() => {
