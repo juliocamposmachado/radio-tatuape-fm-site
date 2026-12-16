@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
 import { PlayerProvider, usePlayer } from '@/context/PlayerContext';
 import { SyncClockProvider } from '@/context/SyncClockContext';
 import { useTrackRegistration } from '@/hooks/useTrackRegistration';
@@ -57,7 +56,7 @@ function HomePage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-svh">
       <Header onListenLive={openPlayer} />
 
       <main>
@@ -108,20 +107,6 @@ function HomePage() {
       </main>
 
       <Footer />
-
-      {/* Pedidos rápidos no WhatsApp */}
-      <a
-        href="#pedidos"
-        onClick={(e) => {
-          e.preventDefault();
-          document.querySelector('#pedidos')?.scrollIntoView({ behavior: 'smooth' });
-        }}
-        aria-label="Pedir música no WhatsApp"
-        className="fixed bottom-24 right-6 z-40 flex items-center gap-2 rounded-full bg-rock-red px-5 py-3 font-condensed text-sm font-semibold uppercase tracking-wider text-white shadow-glow-lg transition hover:scale-105 active:scale-95"
-      >
-        <MessageCircle className="h-5 w-5" />
-        Pedir música
-      </a>
 
       {/* Persistent mini player */}
       <MiniPlayer onExpand={() => setModalOpen(true)} />

@@ -54,7 +54,7 @@ export default function LivePage() {
   }
 
   return (
-    <div className="min-h-screen bg-rock-black">
+    <div className="min-h-svh bg-rock-black">
       <Header onListenLive={listenLive} />
       <main>
         <section id="player-aovivo" className="relative overflow-hidden pt-28 sm:pt-32">

@@ -87,9 +87,22 @@ export default function TopTracks() {
 
         <div className="mx-auto mt-12 max-w-2xl space-y-4">
           {loading ? (
-            <p className="text-center font-condensed text-lg text-white/40">
-              Carregando o ranking...
-            </p>
+            <>
+              <p className="text-center font-condensed text-lg text-white/40">
+                Carregando o ranking...
+              </p>
+              {/* Esqueletos com a mesma altura das linhas reais: a página não pula quando o ranking chega */}
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} aria-hidden="true" className="flex items-center gap-4 rounded-2xl border border-white/5 bg-rock-black/30 p-4">
+                  <span className="w-10 shrink-0 text-center font-display text-4xl leading-none text-white/10">{i + 1}</span>
+                  <div className="h-12 w-12 shrink-0 rounded-lg bg-white/5" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="h-4 w-2/3 rounded bg-white/5" />
+                    <div className="h-3.5 w-1/3 rounded bg-white/5" />
+                  </div>
+                </div>
+              ))}
+            </>
           ) : unavailable || tracks.length === 0 ? (
             <p className="text-center font-condensed text-lg text-white/40">
               Ranking em formação — volte em breve para ver as campeãs da casa.

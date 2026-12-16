@@ -241,7 +241,7 @@ export default function Jukebox() {
           </div>
         )}
 
-        {apiOnline === false ? (
+        {apiOnline !== true ? (
           <div className="card-rock mx-auto max-w-2xl p-6 text-center">
             <Disc3 className="mx-auto h-8 w-8 text-rock-gold" />
             <p className="mt-3 font-condensed text-white/70">

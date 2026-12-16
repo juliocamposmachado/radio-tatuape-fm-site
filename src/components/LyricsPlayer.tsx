@@ -358,9 +358,10 @@ export default function LyricsPlayer() {
       </div>
 
       <div className="flex flex-col items-center p-6 sm:p-8">
-        {/* ── Song title ── */}
-        {(clock.artist || clock.title) && (
-          <div className="mb-5 text-center">
+        {/* ── Song title (altura reservada: nunca muda o tamanho da página) ── */}
+        <div className="mb-5 min-h-[76px] text-center sm:min-h-[84px]">
+          {(clock.artist || clock.title) && (
+            <>
             {clock.artist && (
               <p className="font-display text-xl tracking-wide text-white sm:text-2xl">
                 {clock.artist}
@@ -371,12 +372,13 @@ export default function LyricsPlayer() {
                 {clock.title}
               </p>
             )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
 
         {/* ── Loading state ── */}
         {status === 'loading' && (
-          <div className="flex flex-col items-center gap-3 py-12">
+          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
             <Loader2 className="h-8 w-8 animate-spin text-rock-red" />
             <span className="font-condensed text-sm uppercase tracking-wider text-white/50">
               Carregando letra...
@@ -386,7 +388,7 @@ export default function LyricsPlayer() {
 
         {/* ── Not found ── */}
         {status === 'notfound' && (
-          <div className="flex flex-col items-center gap-3 py-12">
+          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
             <Mic className="h-8 w-8 text-white/20" />
             <span className="font-condensed text-sm text-white/40">
               Letra não disponível para esta música.
@@ -396,7 +398,7 @@ export default function LyricsPlayer() {
 
         {/* ── Idle ── */}
         {status === 'idle' && (
-          <div className="flex flex-col items-center gap-3 py-12">
+          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
             <Mic className="h-8 w-8 text-white/20" />
             <span className="font-condensed text-sm text-white/40">
               {online ? 'Aguardando música...' : 'Rádio offline'}
@@ -408,7 +410,7 @@ export default function LyricsPlayer() {
         {status === 'ready' && lyricLines.length > 0 && (
           <div
             ref={scrollContainerRef}
-            className="relative w-full max-h-[420px] overflow-y-auto scroll-smooth rounded-2xl border border-white/5 bg-rock-black/40 px-4 py-6 sm:px-8"
+            className="relative h-[380px] w-full sm:h-[420px] overflow-y-auto scroll-smooth rounded-2xl border border-white/5 bg-rock-black/40 px-4 py-6 sm:px-8"
             style={{ scrollBehavior: 'smooth' }}
           >
             {/* Gradient fade top/bottom */}

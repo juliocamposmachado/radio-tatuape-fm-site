@@ -148,11 +148,11 @@ export default function NowPlaying() {
                   Tocando Agora
                 </p>
                 {loading && !hasCurrent ? (
-                  <p className="mt-2 font-condensed text-lg text-white/50">
+                  <p className="mt-2 min-h-[136px] font-condensed text-lg text-white/50 sm:min-h-[160px]">
                     Carregando informação...
                   </p>
                 ) : hasCurrent ? (
-                  <div key={nowPlaying.trackId} className="mt-2 animate-fadeUp">
+                  <div key={nowPlaying.trackId} className="mt-2 min-h-[136px] animate-fadeUp sm:min-h-[160px]">
                     <p className="font-display text-2xl tracking-wide text-white sm:text-3xl">
                       {nowPlaying.artist || 'Artista desconhecido'}
                     </p>
@@ -166,7 +166,7 @@ export default function NowPlaying() {
                     )}
                   </div>
                 ) : (
-                  <p className="mt-2 font-condensed text-lg text-white/50">
+                  <p className="mt-2 min-h-[136px] font-condensed text-lg text-white/50 sm:min-h-[160px]">
                     {metadata.online
                       ? 'Informação da música indisponível'
                       : 'Transmissão offline'}

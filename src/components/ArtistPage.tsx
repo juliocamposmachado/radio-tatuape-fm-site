@@ -81,7 +81,7 @@ export default function ArtistPage({ artistSlug }: { artistSlug: string }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-svh items-center justify-center">
         <div className="animate-spin h-12 w-12 rounded-full border-2 border-rock-red border-t-transparent" />
       </div>
     );
@@ -89,7 +89,7 @@ export default function ArtistPage({ artistSlug }: { artistSlug: string }) {
 
   if (!artist) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="flex min-h-svh flex-col items-center justify-center gap-4 px-4 text-center">
         <Disc3 className="h-12 w-12 text-white/20" />
         <p className="font-condensed text-lg text-white/50">Artista não encontrado.</p>
         <Link to="/" className="btn-rock-ghost text-sm">
@@ -100,7 +100,7 @@ export default function ArtistPage({ artistSlug }: { artistSlug: string }) {
   }
 
   return (
-    <div className="min-h-screen py-20">
+    <div className="min-h-svh py-20">
       <div className="container-rock max-w-2xl">
         <Link to="/" className="mb-8 inline-flex items-center gap-2 font-condensed text-sm uppercase tracking-wider text-white/50 transition hover:text-rock-red-bright">
           <ArrowLeft className="h-4 w-4" /> Voltar

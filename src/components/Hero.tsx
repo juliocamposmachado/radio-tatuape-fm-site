@@ -29,7 +29,7 @@ export default function Hero({ onListenLive }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className="relative flex min-h-screen items-start justify-center overflow-hidden pb-24 pt-36 sm:pt-40">
+    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden pb-24 pt-36 sm:pt-40">
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />
 
