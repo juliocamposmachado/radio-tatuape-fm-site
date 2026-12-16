@@ -33,6 +33,10 @@ const PlayerContext = createContext<PlayerState | null>(null);
 
 const RECONNECT_DELAY = 4000;
 const MAX_RETRIES = 3;
+// Se o stream travar sem erro (conexao pendurada), o navegador dispara
+// 'stalled'/'waiting' e fica em "connecting" para sempre. Este watchdog
+// forca uma reconexao se nada voltar a tocar nesse prazo.
+const STALL_WATCHDOG_MS = 8000;
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -41,6 +45,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState(false);
   const retryCount = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wantPlay = useRef(false);
 
   // Playback direto do servidor proprio (Icecast via Funnel). Sem proxy:
   // o audio nao pede CORS (sem crossOrigin), entao o navegador toca direto.
@@ -55,18 +61,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.removeAttribute('crossorigin');
     audioRef.current = audio;
 
+    const armStallWatchdog = () => {
+      if (!wantPlay.current) return;
+      if (stallTimer.current) clearTimeout(stallTimer.current);
+      stallTimer.current = setTimeout(() => {
+        if (wantPlay.current) scheduleReconnect(true);
+      }, STALL_WATCHDOG_MS);
+    };
     const onPlaying = () => {
       retryCount.current = 0;
+      if (stallTimer.current) clearTimeout(stallTimer.current);
       setStatus('playing');
     };
     const onPause = () => setStatus((s) => (s === 'playing' ? 'paused' : s));
-    const onWaiting = () => setStatus((s) => (s === 'playing' || s === 'connecting' ? 'connecting' : s));
+    const onWaiting = () => {
+      setStatus((s) => (s === 'playing' || s === 'connecting' ? 'connecting' : s));
+      armStallWatchdog();
+    };
     const onError = () => {
       setStatus('error');
-      scheduleReconnect();
+      scheduleReconnect(true);
     };
     const onStalled = () => {
       setStatus((s) => (s === 'playing' ? 'connecting' : s));
+      armStallWatchdog();
     };
     const onAbort = () => {
       setStatus((s) => (s === 'playing' ? 'paused' : s));
@@ -90,6 +108,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.src = '';
       audioRef.current = null;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+      if (stallTimer.current) clearTimeout(stallTimer.current);
     };
   }, []);
 
@@ -101,23 +120,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [volume, muted]);
 
-  function scheduleReconnect() {
+  function scheduleReconnect(force = false) {
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
     if (retryCount.current >= MAX_RETRIES) return;
     reconnectTimer.current = setTimeout(() => {
       retryCount.current += 1;
-      doPlay();
+      doPlay(force);
     }, RECONNECT_DELAY);
   }
 
-  function doPlay() {
+  function doPlay(force = false) {
     const audio = audioRef.current;
     if (!audio) return;
 
     // Re-arm the source on each play attempt so a dropped connection reconnects cleanly.
+    // force=true tambem recarrega a fonte: numa conexao pendurada, so chamar
+    // play() de novo nao reconecta — e preciso load() para abrir outra.
     const url = sourceUrl;
-    if (!audio.src || audio.src === '' || audio.src === window.location.href) {
+    if (force || !audio.src || audio.src === '' || audio.src === window.location.href) {
       audio.src = url;
+      audio.load();
     } else if (audio.src !== url) {
       audio.src = url;
     }
@@ -125,12 +147,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setStatus('connecting');
     audio.play().catch(() => {
       setStatus('error');
-      scheduleReconnect();
+      scheduleReconnect(true);
     });
   }
 
   function play() {
     if (status === 'playing') return;
+    wantPlay.current = true;
     retryCount.current = 0;
     doPlay();
   }
@@ -138,7 +161,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   function pause() {
     const audio = audioRef.current;
     if (!audio) return;
+    wantPlay.current = false;
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+    if (stallTimer.current) clearTimeout(stallTimer.current);
     audio.pause();
     setStatus('paused');
   }
@@ -158,8 +183,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   function retry() {
+    wantPlay.current = true;
     retryCount.current = 0;
-    doPlay();
+    doPlay(true);
   }
 
   const value: PlayerState = {
