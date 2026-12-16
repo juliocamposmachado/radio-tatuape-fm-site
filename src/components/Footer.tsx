@@ -57,7 +57,9 @@ export default function Footer() {
                 <br />
                 {RADIO.address.city}
                 <br />
-                CEP {RADIO.address.zip} — {RADIO.address.country}
+                {RADIO.address.zip
+                  ? `CEP ${RADIO.address.zip} — ${RADIO.address.country}`
+                  : RADIO.address.country}
               </address>
             </div>
           </div>

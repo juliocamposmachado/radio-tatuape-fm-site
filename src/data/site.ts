@@ -28,11 +28,13 @@ export const RADIO = {
   name: 'Rádio Tatuapé FM',
   slogan: 'O Rock não morreu. Ele mora aqui!',
   genres: 'Classic Rock • Hard Rock • Heavy Metal • 70s • 80s • 90s • Raridades • B-Sides',
+  // Endereco publico generalizado (regra do Julio: nunca endereco exato de
+  // casa em publico). Rua/numero/CEP exatos ficam fora do site.
   address: {
-    line1: 'Rua Dante Pellacani, 92',
-    district: 'Jardim Anália Franco',
+    line1: 'Tatuapé — Zona Leste',
+    district: 'São Paulo',
     city: 'São Paulo — SP',
-    zip: '03334-070',
+    zip: '',
     country: 'Brasil',
   },
   radiostream321: 'https://radiotatuapefm.radiostream321.com/',

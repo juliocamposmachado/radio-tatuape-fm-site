@@ -3,7 +3,9 @@ import { RADIO } from '@/data/site';
 
 export default function Location() {
   const { line1, district, city, zip, country } = RADIO.address;
-  const fullAddress = `${line1}, ${district}, ${city}, ${zip}, ${country}`;
+  const fullAddress = [line1, district, city, zip, country]
+    .filter(Boolean)
+    .join(', ');
   const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     fullAddress
   )}`;
@@ -36,8 +38,12 @@ export default function Location() {
                   {district}
                   <br />
                   {city}
-                  <br />
-                  CEP {zip}
+                  {zip && (
+                    <>
+                      <br />
+                      CEP {zip}
+                    </>
+                  )}
                   <br />
                   {country}
                 </address>
