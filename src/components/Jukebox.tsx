@@ -106,6 +106,17 @@ export default function Jukebox() {
   const [tocandoPedido, setTocandoPedido] = useState<NowPlayingOrder | null>(null);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const buscaTimer = useRef<number | undefined>(undefined);
+  // Catálogo navegável por categoria (blocos da grade)
+  const [catBloco, setCatBloco] = useState('');
+  const [catTracks, setCatTracks] = useState<Track[]>([]);
+  const [catTotal, setCatTotal] = useState(0);
+  const [catOffset, setCatOffset] = useState(0);
+  const [catLoading, setCatLoading] = useState(false);
+  const [categorias, setCategorias] = useState<Record<string, number>>({});
+  const [blocoNomes, setBlocoNomes] = useState<Record<string, string>>({});
+  const [blocoAtual, setBlocoAtual] = useState('');
+  const CAT_PAGE = 50;
+  const CAT_ORDER = ['10h', '14h', '18h', '06h', '22h', '02h'];
 
   const carregarFila = useCallback(async () => {
     try {
@@ -124,6 +135,47 @@ export default function Jukebox() {
     const t = window.setInterval(carregarFila, 15000);
     return () => window.clearInterval(t);
   }, [carregarFila]);
+
+  const carregarCatalogo = useCallback(
+    async (bloco: string, offset: number, append: boolean) => {
+      setCatLoading(true);
+      try {
+        const params = new URLSearchParams({
+          offset: String(offset),
+          limit: String(CAT_PAGE),
+        });
+        if (bloco) params.set('bloco', bloco);
+        const data = await api<{
+          tracks: Track[];
+          total: number;
+          categorias: Record<string, number>;
+          bloco_nomes: Record<string, string>;
+          bloco_atual: string;
+        }>(`/catalog?${params.toString()}`);
+        setCatTracks((prev) => (append ? [...prev, ...data.tracks] : data.tracks));
+        setCatTotal(data.total);
+        setCatOffset(offset + data.tracks.length);
+        setCategorias(data.categorias || {});
+        setBlocoNomes(data.bloco_nomes || {});
+        setBlocoAtual(data.bloco_atual || '');
+      } catch {
+        if (!append) setCatTracks([]);
+      } finally {
+        setCatLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (apiOnline === true) carregarCatalogo(catBloco, 0, false);
+  }, [apiOnline, catBloco, carregarCatalogo]);
+
+  function escolherDoCatalogo(t: Track) {
+    setTrack(t);
+    if (tier === 'propaganda') setTier('musica');
+    document.getElementById('jukebox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   useEffect(() => {
     window.clearTimeout(buscaTimer.current);
@@ -501,6 +553,96 @@ export default function Jukebox() {
                 Quando a música do ouvinte entra, o DJ Muse anuncia quem pediu. 🎙️
               </p>
             </div>
+          </div>
+        )}
+
+        {apiOnline === true && (
+          <div className="card-rock mx-auto mt-6 max-w-5xl p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <Disc3 className="h-5 w-5 text-rock-gold" />
+              <h3 className="font-condensed text-lg font-semibold uppercase tracking-wider text-white">
+                Músicas disponíveis
+              </h3>
+              <span className="font-condensed text-sm text-white/45">
+                {catTotal.toLocaleString('pt-BR')} no acervo — toque numa música para pedir
+              </span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                onClick={() => setCatBloco('')}
+                className={`rounded-full px-3 py-1.5 font-condensed text-sm uppercase tracking-wider transition ${
+                  catBloco === ''
+                    ? 'bg-rock-red text-white'
+                    : 'bg-white/10 text-white/70 hover:bg-white/20'
+                }`}
+              >
+                Todas
+              </button>
+              {CAT_ORDER.filter((b) => categorias[b]).map((b) => (
+                <button
+                  key={b}
+                  onClick={() => setCatBloco(b)}
+                  className={`rounded-full px-3 py-1.5 font-condensed text-sm uppercase tracking-wider transition ${
+                    catBloco === b
+                      ? 'bg-rock-red text-white'
+                      : 'bg-white/10 text-white/70 hover:bg-white/20'
+                  }`}
+                >
+                  {blocoNomes[b] || b}
+                  {b === blocoAtual ? ' · no ar' : ''} ({categorias[b].toLocaleString('pt-BR')})
+                </button>
+              ))}
+            </div>
+
+            <ul className="mt-4 divide-y divide-white/5">
+              {catTracks.map((t) => (
+                <li key={t.id}>
+                  <button
+                    onClick={() => escolherDoCatalogo(t)}
+                    className={`flex h-[52px] w-full items-center justify-between gap-3 px-2 text-left transition ${
+                      track?.id === t.id ? 'bg-rock-red/15' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-condensed text-white">
+                        {t.artist ? `${t.artist} — ` : ''}
+                        {t.title}
+                      </span>
+                      <span className="block truncate text-xs text-white/40">
+                        {fmtDur(t.duration)} ·{' '}
+                        {t.entra_agora
+                          ? 'entra neste bloco'
+                          : `próximo bloco: ${t.proximo_bloco_nome}`}
+                      </span>
+                    </span>
+                    {t.entra_agora ? (
+                      <span className="shrink-0 rounded-full bg-rock-red/20 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-red">
+                        agora
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-white/60">
+                        pedir
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {catLoading && <p className="mt-3 text-sm text-white/40">Carregando o acervo…</p>}
+            {!catLoading && catTracks.length === 0 && (
+              <p className="mt-3 text-sm text-white/40">Nenhuma música nesta categoria agora.</p>
+            )}
+            {catOffset < catTotal && (
+              <button
+                onClick={() => carregarCatalogo(catBloco, catOffset, true)}
+                disabled={catLoading}
+                className="mt-4 rounded-full border border-white/20 px-5 py-2 font-condensed text-sm uppercase tracking-wider text-white transition hover:border-rock-gold/60 disabled:opacity-50"
+              >
+                Carregar mais ({catOffset.toLocaleString('pt-BR')} de {catTotal.toLocaleString('pt-BR')})
+              </button>
+            )}
           </div>
         )}
       </div>
