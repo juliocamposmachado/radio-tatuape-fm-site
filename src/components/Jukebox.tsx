@@ -16,13 +16,16 @@ import { JUKEBOX_API_URL } from '@/data/site';
 const INPUT_CLASS =
   'w-full rounded-xl border border-white/10 bg-rock-black/60 px-4 py-3 text-white placeholder:text-white/30 outline-none transition focus:border-rock-red/60';
 
-type Tier = 'musica' | 'correio' | 'propaganda';
+type Tier = 'musica' | 'correio' | 'propaganda' | 'bloco';
 
 const TIERS: Array<{ key: Tier; label: string; preco: string; icon: typeof Music2; desc: string }> = [
-  { key: 'musica', label: 'Música', preco: 'R$ 1', icon: Music2, desc: 'Sua música entra na programação, anunciada pelo DJ Muse.' },
-  { key: 'correio', label: 'Correio Romântico', preco: 'R$ 5', icon: Heart, desc: 'Música + dedicatória lida no ar antes dela tocar.' },
+  { key: 'musica', label: 'Música', preco: 'R$ 1', icon: Music2, desc: 'Sua música entra na programação, anunciada pelo DJ Muse. (rock)' },
+  { key: 'correio', label: 'Correio Romântico', preco: 'R$ 5', icon: Heart, desc: 'Música + dedicatória lida no ar antes dela tocar. (rock)' },
+  { key: 'bloco', label: 'Bloco 10 músicas', preco: 'R$ 10', icon: ListMusic, desc: 'O que não é rock só entra em bloco: 10 músicas da mesma categoria, meia hora.' },
   { key: 'propaganda', label: 'Propaganda 30s', preco: 'R$ 25', icon: Megaphone, desc: 'Seu recado comercial lido pelo DJ Muse (passa por aprovação).' },
 ];
+
+const FAIXAS_BLOCO = 10;
 
 interface Track {
   id: number;
@@ -30,6 +33,8 @@ interface Track {
   title: string;
   duration: number;
   blocks: string[];
+  categoria?: string;
+  rock?: boolean;
   entra_agora: boolean;
   proximo_bloco_nome: string;
   quando: number | null;
@@ -49,6 +54,9 @@ interface Order {
   qr_code_base64: string;
   mock: boolean;
   entra_agora?: boolean;
+  categoria?: string;
+  faixas?: Array<{ id: number; artist: string; title: string }>;
+  faixas_tocadas?: number;
 }
 
 interface QueueItem {
@@ -60,6 +68,9 @@ interface QueueItem {
   status: string;
   scheduled_block_name: string;
   estimativa_min: number | null;
+  categoria?: string;
+  faixas_total?: number;
+  faixas_tocadas?: number;
 }
 
 interface NowPlayingOrder {
@@ -115,8 +126,15 @@ export default function Jukebox() {
   const [categorias, setCategorias] = useState<Record<string, number>>({});
   const [blocoNomes, setBlocoNomes] = useState<Record<string, string>>({});
   const [blocoAtual, setBlocoAtual] = useState('');
+  // Bloco de 10 (nao-rock): selecao + filtro por genero
+  const [blocoTracks, setBlocoTracks] = useState<Track[]>([]);
+  const [catGenero, setCatGenero] = useState('');
+  const [generos, setGeneros] = useState<Record<string, number>>({});
+  const [sorteando, setSorteando] = useState(false);
   const CAT_PAGE = 50;
   const CAT_ORDER = ['10h', '14h', '18h', '06h', '22h', '02h'];
+  const GENERO_ORDER = ['Sertanejo', 'Pop', 'New Wave / Synthpop', 'Revisar'];
+  const blocoCategoria = blocoTracks[0]?.categoria || '';
 
   const carregarFila = useCallback(async () => {
     try {
@@ -137,7 +155,7 @@ export default function Jukebox() {
   }, [carregarFila]);
 
   const carregarCatalogo = useCallback(
-    async (bloco: string, offset: number, append: boolean) => {
+    async (bloco: string, offset: number, append: boolean, genero = '') => {
       setCatLoading(true);
       try {
         const params = new URLSearchParams({
@@ -145,12 +163,14 @@ export default function Jukebox() {
           limit: String(CAT_PAGE),
         });
         if (bloco) params.set('bloco', bloco);
+        if (genero) params.set('categoria', genero);
         const data = await api<{
           tracks: Track[];
           total: number;
           categorias: Record<string, number>;
           bloco_nomes: Record<string, string>;
           bloco_atual: string;
+          generos?: Record<string, number>;
         }>(`/catalog?${params.toString()}`);
         setCatTracks((prev) => (append ? [...prev, ...data.tracks] : data.tracks));
         setCatTotal(data.total);
@@ -158,6 +178,7 @@ export default function Jukebox() {
         setCategorias(data.categorias || {});
         setBlocoNomes(data.bloco_nomes || {});
         setBlocoAtual(data.bloco_atual || '');
+        if (data.generos) setGeneros(data.generos);
       } catch {
         if (!append) setCatTracks([]);
       } finally {
@@ -168,12 +189,55 @@ export default function Jukebox() {
   );
 
   useEffect(() => {
-    if (apiOnline === true) carregarCatalogo(catBloco, 0, false);
-  }, [apiOnline, catBloco, carregarCatalogo]);
+    if (apiOnline === true) carregarCatalogo(catBloco, 0, false, catGenero);
+  }, [apiOnline, catBloco, catGenero, carregarCatalogo]);
+
+  function toggleBloco(t: Track) {
+    setTier('bloco');
+    setErro('');
+    setBlocoTracks((prev) => {
+      if (prev.some((x) => x.id === t.id)) return prev.filter((x) => x.id !== t.id);
+      if (prev.length > 0 && (prev[0].categoria || '') !== (t.categoria || '')) {
+        setErro(`Seu bloco é de ${prev[0].categoria}. Limpe o bloco para trocar de categoria.`);
+        return prev;
+      }
+      if (prev.length >= FAIXAS_BLOCO) {
+        setErro(`Bloco completo: ${FAIXAS_BLOCO} músicas. Remova uma para trocar.`);
+        return prev;
+      }
+      return [...prev, t];
+    });
+  }
+
+  async function sortearBloco(categoria: string) {
+    if (!categoria || sorteando) return;
+    setSorteando(true);
+    setErro('');
+    try {
+      const data = await api<{ tracks: Track[] }>(
+        `/catalog?categoria=${encodeURIComponent(categoria)}&limit=200`
+      );
+      const pool = [...data.tracks];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      setTier('bloco');
+      setBlocoTracks(pool.slice(0, FAIXAS_BLOCO));
+    } catch {
+      setErro('Não consegui sortear agora. Escolha as músicas no catálogo.');
+    } finally {
+      setSorteando(false);
+    }
+  }
 
   function escolherDoCatalogo(t: Track) {
+    if (t.rock === false) {
+      toggleBloco(t);
+      return;
+    }
     setTrack(t);
-    if (tier === 'propaganda') setTier('musica');
+    if (tier === 'propaganda' || tier === 'bloco') setTier('musica');
     document.getElementById('jukebox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -214,7 +278,9 @@ export default function Jukebox() {
   const podePedir =
     tier === 'propaganda'
       ? anuncio.trim().length >= 10
-      : Boolean(track) && (tier === 'musica' || dedicatoria.trim().length > 0);
+      : tier === 'bloco'
+        ? blocoTracks.length === FAIXAS_BLOCO
+        : Boolean(track) && track?.rock !== false && (tier === 'musica' || dedicatoria.trim().length > 0);
 
   async function pedir() {
     if (!podePedir || enviando) return;
@@ -225,7 +291,8 @@ export default function Jukebox() {
         method: 'POST',
         body: JSON.stringify({
           tier,
-          track_id: track?.id,
+          track_id: tier === 'bloco' ? undefined : track?.id,
+          track_ids: tier === 'bloco' ? blocoTracks.map((t) => t.id) : undefined,
           nome: nome.trim(),
           destinatario: destinatario.trim(),
           dedicatoria: dedicatoria.trim(),
@@ -253,6 +320,7 @@ export default function Jukebox() {
   function novoPedido() {
     setOrder(null);
     setTrack(null);
+    setBlocoTracks([]);
     setBusca('');
     setDedicatoria('');
     setAnuncio('');
@@ -280,6 +348,10 @@ export default function Jukebox() {
             Por <span className="text-rock-gold">R$ 1 no Pix</span> você escolhe a próxima música,
             anunciada pelo DJ Muse. A música toca dentro da programação: se não couber neste
             bloco, entra no próximo compatível — e a gente te avisa antes de você pagar.
+            <span className="mt-1 block text-white/60">
+              Rock vende avulso. O que não é rock (sertanejo, pop…) só entra em{' '}
+              <span className="text-rock-gold">bloco de 10 músicas — 30 min, R$ 10</span>.
+            </span>
           </p>
         </div>
 
@@ -307,7 +379,7 @@ export default function Jukebox() {
             <div className="card-rock p-6">
               {!order ? (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {TIERS.map((t) => (
                       <button
                         key={t.key}
@@ -328,7 +400,7 @@ export default function Jukebox() {
                     ))}
                   </div>
 
-                  {tier !== 'propaganda' && (
+                  {tier !== 'propaganda' && tier !== 'bloco' && (
                     <div className="mt-5">
                       <label className="font-condensed text-sm uppercase tracking-wider text-white/60">
                         Busque sua música
@@ -348,9 +420,11 @@ export default function Jukebox() {
                           {resultados.map((t) => (
                             <li key={t.id}>
                               <button
-                                onClick={() => setTrack(t)}
+                                onClick={() => (t.rock === false ? toggleBloco(t) : setTrack(t))}
                                 className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition ${
-                                  track?.id === t.id ? 'bg-rock-red/15 ring-1 ring-rock-red/50' : 'hover:bg-white/5'
+                                  track?.id === t.id || blocoTracks.some((x) => x.id === t.id)
+                                    ? 'bg-rock-red/15 ring-1 ring-rock-red/50'
+                                    : 'hover:bg-white/5'
                                 }`}
                               >
                                 <span className="min-w-0">
@@ -359,12 +433,18 @@ export default function Jukebox() {
                                   </span>
                                   <span className="block text-xs text-white/40">
                                     {fmtDur(t.duration)} ·{' '}
-                                    {t.entra_agora
-                                      ? 'entra neste bloco'
-                                      : `bloco ${t.proximo_bloco_nome}`}
+                                    {t.rock === false
+                                      ? `${t.categoria || 'Bloco'} · só em bloco de ${FAIXAS_BLOCO}`
+                                      : t.entra_agora
+                                        ? 'entra neste bloco'
+                                        : `bloco ${t.proximo_bloco_nome}`}
                                   </span>
                                 </span>
-                                {t.entra_agora ? (
+                                {t.rock === false ? (
+                                  <span className="shrink-0 rounded-full bg-rock-gold/20 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-gold">
+                                    {blocoTracks.some((x) => x.id === t.id) ? 'no bloco ✓' : '+ bloco'}
+                                  </span>
+                                ) : t.entra_agora ? (
                                   <span className="shrink-0 rounded-full bg-rock-red/20 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-red">
                                     agora
                                   </span>
@@ -386,6 +466,62 @@ export default function Jukebox() {
                             : ` · entra no bloco ${track.proximo_bloco_nome} (avisamos antes de cobrar).`}
                         </p>
                       )}
+                    </div>
+                  )}
+
+                  {tier === 'bloco' && (
+                    <div className="mt-5 rounded-xl border border-rock-gold/30 bg-rock-gold/5 p-4">
+                      <p className="font-condensed text-sm uppercase tracking-wider text-rock-gold">
+                        Seu bloco {blocoCategoria ? `de ${blocoCategoria}` : ''}: {blocoTracks.length}/{FAIXAS_BLOCO} músicas — R$ 10
+                      </p>
+                      <p className="mt-1 text-xs text-white/50">
+                        O que não é rock só entra em bloco: 10 músicas da mesma categoria,
+                        meia hora seguida, anunciada pelo DJ Muse. Escolha no catálogo abaixo
+                        (botão “+ bloco”) ou sorteie.
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {GENERO_ORDER.filter((g) => (generos[g] || 0) >= FAIXAS_BLOCO).map((g) => (
+                          <button
+                            key={g}
+                            onClick={() => sortearBloco(g)}
+                            disabled={sorteando}
+                            className="rounded-full border border-rock-gold/40 px-3 py-1.5 font-condensed text-sm text-rock-gold transition hover:bg-rock-gold/10 disabled:opacity-50"
+                          >
+                            {sorteando ? 'Sorteando…' : `Sortear 10 de ${g}`}
+                          </button>
+                        ))}
+                        {blocoTracks.length > 0 && (
+                          <button
+                            onClick={() => setBlocoTracks([])}
+                            className="rounded-full border border-white/20 px-3 py-1.5 font-condensed text-sm text-white/70 transition hover:border-white/40"
+                          >
+                            Limpar bloco
+                          </button>
+                        )}
+                      </div>
+                      {blocoTracks.length > 0 && (
+                        <ol className="mt-3 space-y-1">
+                          {blocoTracks.map((t, i) => (
+                            <li key={t.id} className="flex items-center justify-between gap-3 rounded-lg bg-rock-black/40 px-3 py-1.5">
+                              <span className="min-w-0 truncate font-condensed text-sm text-white">
+                                {i + 1}. {t.artist} — {t.title}
+                              </span>
+                              <button
+                                onClick={() => toggleBloco(t)}
+                                className="shrink-0 font-condensed text-xs uppercase tracking-wider text-rock-red hover:text-white"
+                              >
+                                tirar
+                              </button>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                      <p className="mt-2 text-xs text-white/40">
+                        {blocoTracks.length === FAIXAS_BLOCO
+                          ? 'Bloco completo! É só gerar o Pix aqui embaixo.'
+                          : `Faltam ${FAIXAS_BLOCO - blocoTracks.length} músicas para fechar o bloco.`}
+                        {blocoCategoria === 'Sertanejo' ? ' Sertanejo entra no bloco Manhã DJ Muse (06h).' : ''}
+                      </p>
                     </div>
                   )}
 
@@ -455,9 +591,10 @@ export default function Jukebox() {
                     {enviando ? 'Gerando seu Pix…' : `Pedir agora — ${TIERS.find((t) => t.key === tier)?.preco}`}
                   </button>
                   <p className="mt-3 text-xs leading-relaxed text-white/40">
-                    Regras rápidas: só músicas do acervo da rádio; máximo 3 pedidos por hora
-                    por ouvinte; a mesma música só volta depois de 2h. Se a sua música não
-                    tocar em 24h, o Pix é reembolsado automaticamente.
+                    Regras rápidas: só músicas do acervo da rádio; rock vende avulso e o
+                    resto só em bloco de 10; máximo 3 pedidos por hora por ouvinte; a mesma
+                    música só volta depois de 2h; um bloco por categoria por dia. Se o seu
+                    pedido não tocar em 24h, o Pix é reembolsado automaticamente.
                   </p>
                 </>
               ) : (
@@ -465,8 +602,20 @@ export default function Jukebox() {
                   <p className="font-condensed text-lg text-white">
                     {order.tier === 'propaganda'
                       ? 'Propaganda 30s'
-                      : `${order.artist} — ${order.title}`}
+                      : order.tier === 'bloco'
+                        ? `Bloco ${order.categoria || ''} — ${FAIXAS_BLOCO} músicas`
+                        : `${order.artist} — ${order.title}`}
                   </p>
+                  {order.tier === 'bloco' && order.faixas && order.faixas.length > 0 && (
+                    <ol className="mx-auto mt-2 max-w-md space-y-0.5 text-left">
+                      {order.faixas.map((f, i) => (
+                        <li key={f.id} className="truncate font-condensed text-sm text-white/60">
+                          {i + 1}. {f.artist} — {f.title}
+                          {i < (order.faixas_tocadas || 0) ? ' ✓' : ''}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                   <p className="mt-1 font-condensed text-sm text-white/60">
                     {statusTexto[order.status] || order.status}
                   </p>
@@ -538,7 +687,11 @@ export default function Jukebox() {
                     className={`rounded-lg px-3 py-2 ${order?.id === item.id ? 'bg-rock-red/10 ring-1 ring-rock-red/40' : 'bg-rock-black/40'}`}
                   >
                     <p className="truncate font-condensed text-white">
-                      {item.tier === 'propaganda' ? 'Propaganda' : `${item.artist} — ${item.title}`}
+                      {item.tier === 'propaganda'
+                        ? 'Propaganda'
+                        : item.tier === 'bloco'
+                          ? `Bloco ${item.categoria || ''} (${item.faixas_tocadas || 0}/${item.faixas_total || FAIXAS_BLOCO})`
+                          : `${item.artist} — ${item.title}`}
                     </p>
                     <p className="text-xs text-white/45">
                       pedido de {item.nome}
@@ -570,9 +723,12 @@ export default function Jukebox() {
 
             <div className="mt-4 flex flex-wrap gap-2">
               <button
-                onClick={() => setCatBloco('')}
+                onClick={() => {
+                  setCatBloco('');
+                  setCatGenero('');
+                }}
                 className={`rounded-full px-3 py-1.5 font-condensed text-sm uppercase tracking-wider transition ${
-                  catBloco === ''
+                  catBloco === '' && catGenero === ''
                     ? 'bg-rock-red text-white'
                     : 'bg-white/10 text-white/70 hover:bg-white/20'
                 }`}
@@ -582,9 +738,12 @@ export default function Jukebox() {
               {CAT_ORDER.filter((b) => categorias[b]).map((b) => (
                 <button
                   key={b}
-                  onClick={() => setCatBloco(b)}
+                  onClick={() => {
+                    setCatBloco(b);
+                    setCatGenero('');
+                  }}
                   className={`rounded-full px-3 py-1.5 font-condensed text-sm uppercase tracking-wider transition ${
-                    catBloco === b
+                    catBloco === b && catGenero === ''
                       ? 'bg-rock-red text-white'
                       : 'bg-white/10 text-white/70 hover:bg-white/20'
                   }`}
@@ -595,13 +754,43 @@ export default function Jukebox() {
               ))}
             </div>
 
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="font-condensed text-sm uppercase tracking-wider text-rock-gold">
+                Categorias em bloco (10 músicas · R$ 10):
+              </span>
+              {GENERO_ORDER.filter((g) => generos[g]).map((g) => (
+                <button
+                  key={g}
+                  onClick={() => {
+                    setCatGenero(g);
+                    setCatBloco('');
+                  }}
+                  className={`rounded-full px-3 py-1.5 font-condensed text-sm uppercase tracking-wider transition ${
+                    catGenero === g
+                      ? 'bg-rock-gold text-rock-black'
+                      : 'bg-rock-gold/15 text-rock-gold hover:bg-rock-gold/25'
+                  }`}
+                >
+                  {g} ({generos[g].toLocaleString('pt-BR')})
+                </button>
+              ))}
+            </div>
+            {catGenero && (
+              <p className="mt-2 text-sm text-rock-gold/90">
+                {catGenero} só em bloco: 10 músicas, 30 min, R$ 10 — toque em “+ bloco” para montar o seu.
+                {catGenero === 'Sertanejo' ? ' Entra no bloco Manhã DJ Muse (06h).' : ''}
+              </p>
+            )}
+
             <ul className="mt-4 divide-y divide-white/5">
               {catTracks.map((t) => (
                 <li key={t.id}>
                   <button
                     onClick={() => escolherDoCatalogo(t)}
                     className={`flex h-[52px] w-full items-center justify-between gap-3 px-2 text-left transition ${
-                      track?.id === t.id ? 'bg-rock-red/15' : 'hover:bg-white/5'
+                      track?.id === t.id || blocoTracks.some((x) => x.id === t.id)
+                        ? 'bg-rock-red/15'
+                        : 'hover:bg-white/5'
                     }`}
                   >
                     <span className="min-w-0">
@@ -611,12 +800,18 @@ export default function Jukebox() {
                       </span>
                       <span className="block truncate text-xs text-white/40">
                         {fmtDur(t.duration)} ·{' '}
-                        {t.entra_agora
-                          ? 'entra neste bloco'
-                          : `próximo bloco: ${t.proximo_bloco_nome}`}
+                        {t.rock === false
+                          ? `${t.categoria || 'Bloco'} · só em bloco de ${FAIXAS_BLOCO} (R$ 10)`
+                          : t.entra_agora
+                            ? 'entra neste bloco'
+                            : `próximo bloco: ${t.proximo_bloco_nome}`}
                       </span>
                     </span>
-                    {t.entra_agora ? (
+                    {t.rock === false ? (
+                      <span className="shrink-0 rounded-full bg-rock-gold/20 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-gold">
+                        {blocoTracks.some((x) => x.id === t.id) ? 'no bloco ✓' : '+ bloco'}
+                      </span>
+                    ) : t.entra_agora ? (
                       <span className="shrink-0 rounded-full bg-rock-red/20 px-2 py-0.5 font-condensed text-xs uppercase tracking-wider text-rock-red">
                         agora
                       </span>
@@ -636,7 +831,7 @@ export default function Jukebox() {
             )}
             {catOffset < catTotal && (
               <button
-                onClick={() => carregarCatalogo(catBloco, catOffset, true)}
+                onClick={() => carregarCatalogo(catBloco, catOffset, true, catGenero)}
                 disabled={catLoading}
                 className="mt-4 rounded-full border border-white/20 px-5 py-2 font-condensed text-sm uppercase tracking-wider text-white transition hover:border-rock-gold/60 disabled:opacity-50"
               >
