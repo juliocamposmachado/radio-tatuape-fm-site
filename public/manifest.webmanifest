@@ -5,7 +5,7 @@
     "entertainment"
   ],
   "description": "Rádio Tatuapé FM — rock ao vivo de São Paulo, 24 horas. Ouça pelo app: player oficial, programação, pedidos de música e onde ouvir.",
-  "display": "standalone",
+  "display": "fullscreen",
   "icons": [
     {
       "purpose": "any",
@@ -32,5 +32,9 @@
   "scope": "./",
   "short_name": "Tatuapé FM",
   "start_url": "./?source=pwa",
-  "theme_color": "#0a0a0a"
+  "theme_color": "#0a0a0a",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ]
 }
