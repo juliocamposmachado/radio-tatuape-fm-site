@@ -66,9 +66,24 @@
       "slogan": "O Rock não morreu. Ele mora aqui!"
     }
     </script>
-  <script type="module" crossorigin src="/radio-tatuape-fm-site/assets/index-Bem1IM8E.js"></script>
-  <link rel="stylesheet" crossorigin href="/radio-tatuape-fm-site/assets/index-CZTWycEv.css">
-</head>
+    <script>
+      // Tela cheia ao primeiro toque/clique (o navegador exige interacao do usuario)
+      (function () {
+        var tentou = false;
+        function telaCheia() {
+          if (tentou || document.fullscreenElement) return;
+          tentou = true;
+          var el = document.documentElement;
+          if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+        }
+        window.addEventListener('pointerdown', telaCheia, { once: true });
+        window.addEventListener('keydown', telaCheia, { once: true });
+        window.__tatuapeTelaCheia = telaCheia;
+      })();
+    </script>
+    <script type="module" crossorigin src="/radio-tatuape-fm-site/assets/index-Bem1IM8E.js"></script>
+    <link rel="stylesheet" crossorigin href="/radio-tatuape-fm-site/assets/index-CZTWycEv.css">
+  </head>
   <body>
     <div id="root"></div>
   </body>
