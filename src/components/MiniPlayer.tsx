@@ -1,4 +1,4 @@
-import { Play, Pause, Volume2, VolumeX, RotateCw } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, RotateCw, Music } from 'lucide-react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { RADIO } from '@/data/site';
@@ -20,8 +20,12 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
     ? `${current.artist || ''}${current.artist && current.title ? ' — ' : ''}${current.title || ''}`
     : RADIO.name;
 
+  function goToRequests() {
+    document.querySelector('#pedidos')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
   return (
-    <div className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-rock-graphite/95 backdrop-blur-md lg:left-[72px]">
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]">
       {isConnecting && (
         <div className="absolute left-0 top-0 h-0.5 w-full overflow-hidden">
           <div className="h-full w-1/3 animate-marquee bg-rock-red" />
@@ -48,6 +52,17 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
             </p>
           </div>
           <Equalizer active={isPlaying} bars={4} className="hidden h-5 sm:flex" />
+        </button>
+
+        {/* Pedir música (Jukebox) */}
+        <button
+          onClick={goToRequests}
+          aria-label="Pedir música"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-rock-red/50 px-3 font-condensed text-sm font-semibold uppercase tracking-wider text-white transition hover:bg-rock-red/15 hover:text-rock-red-bright active:scale-95 sm:px-4"
+        >
+          <Music className="h-4 w-4 text-rock-red" />
+          <span className="hidden sm:inline">Pedir música</span>
+          <span className="sm:hidden">Pedir</span>
         </button>
 
         {/* Volume — desktop only */}

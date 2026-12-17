@@ -28,7 +28,7 @@ export default function Header({ onListenLive }: HeaderProps) {
 
   return (
     <header
-      className={`fixed inset-x-0 top-14 z-40 transition-all duration-300 sm:top-16 lg:left-[72px] ${
+      className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 lg:left-[72px] ${
         scrolled
           ? 'border-b border-rock-red/20 bg-rock-black/95 shadow-[0_8px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl'
           : 'border-b border-transparent bg-rock-black/40 backdrop-blur-sm'

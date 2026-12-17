@@ -8,6 +8,11 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Âncoras param abaixo do cabeçalho fixo (player agora fica embaixo) */
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
+
   body {
     @apply bg-rock-black text-white font-sans antialiased;
     background-image:

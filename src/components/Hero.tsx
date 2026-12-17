@@ -29,7 +29,7 @@ export default function Hero({ onListenLive }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden pb-24 pt-36 sm:pt-40">
+    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden pb-36 pt-24 sm:pt-28">
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />
 
@@ -81,7 +81,7 @@ export default function Hero({ onListenLive }: HeroProps) {
           </button>
         </div>
 
-        <div className="mt-12 flex items-center gap-3 text-white/50">
+        <div className="mt-8 flex items-center gap-3 text-white/50">
           <Equalizer active={isPlaying} bars={5} className="h-6" />
           <span className="font-condensed text-sm uppercase tracking-wider">
             {RADIO.slogan}
@@ -93,7 +93,7 @@ export default function Hero({ onListenLive }: HeroProps) {
       {/* Scroll hint */}
       <button
         onClick={scrollToRadio}
-        className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 text-white/40 transition hover:text-rock-red sm:bottom-10"
+        className="absolute bottom-28 left-1/2 z-10 -translate-x-1/2 text-white/40 transition hover:text-rock-red sm:bottom-28"
         aria-label="Rolar para o player"
       >
         <ChevronDown className="h-6 w-6 animate-bounce" />
