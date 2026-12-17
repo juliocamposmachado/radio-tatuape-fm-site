@@ -46,7 +46,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 w-full max-w-[100vw] transform-gpu overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]" style={{ height: 'calc(64px + env(safe-area-inset-bottom, 0px))', maxHeight: 'calc(64px + env(safe-area-inset-bottom, 0px))' }}>
+    <div className="fixed inset-x-0 bottom-0 z-50 w-full max-w-[100vw] transform-gpu overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]" style={{ maxHeight: 'calc(72px + env(safe-area-inset-bottom, 0px))' }}>
       {/* Indicador de conexão: faixa estática (só opacidade pulsa).
           Sem deslocamento horizontal — nada se mexe na barra. */}
       {isConnecting && (
