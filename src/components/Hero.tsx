@@ -1,4 +1,4 @@
-import { Play, ChevronDown } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 import Equalizer from './Equalizer';
@@ -90,14 +90,6 @@ export default function Hero({ onListenLive }: HeroProps) {
         </div>
       </div>
 
-      {/* Scroll hint */}
-      <button
-        onClick={scrollToRadio}
-        className="absolute bottom-28 left-1/2 z-10 -translate-x-1/2 text-white/40 transition hover:text-rock-red sm:bottom-28"
-        aria-label="Rolar para o player"
-      >
-        <ChevronDown className="h-6 w-6 animate-bounce" />
-      </button>
     </section>
   );
 }
