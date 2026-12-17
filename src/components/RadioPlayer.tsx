@@ -9,7 +9,7 @@ import InstallAppButton from '@/components/InstallAppButton';
 
 const STATUS_LABEL: Record<PlayerStatus, string> = {
   idle: 'Pronto para tocar',
-  connecting: 'Conectando...',
+  connecting: 'Conectando…',
   playing: 'Tocando agora',
   paused: 'Pausado',
   offline: 'Transmissão offline',
@@ -18,7 +18,11 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
 
 export default function RadioPlayer() {
   const { status, volume, muted, toggle, setVolume, toggleMute, retry } = usePlayer();
-  const { metadata, albumArt } = useRadioStatus();
+  const { metadata, albumArt, loading } = useRadioStatus();
+  // Antes da primeira resposta do status, nada de OFFLINE: é
+  // "Conectando…". OFFLINE só com resposta real de transmissão fora.
+  const statusKnown = !loading || metadata.updatedAt > 0;
+  const liveLabel = metadata.online ? 'Ao Vivo' : statusKnown ? 'Offline' : 'Conectando…';
   const isPlaying = status === 'playing';
   const isConnecting = status === 'connecting';
   const isOffline = status === 'offline' || status === 'error';
@@ -93,12 +97,12 @@ export default function RadioPlayer() {
         {/* Live badge */}
         <div className="flex items-center gap-2 rounded-full border border-rock-red/40 bg-rock-red/10 px-4 py-1.5">
           <span
-            className={`h-2.5 w-2.5 rounded-full bg-rock-red ${
-              metadata.online ? 'animate-pulse' : ''
+            className={`h-2.5 w-2.5 shrink-0 rounded-full bg-rock-red ${
+              metadata.online || !statusKnown ? 'animate-pulse' : ''
             }`}
           />
-          <span className="font-condensed text-sm font-semibold uppercase tracking-[0.25em] text-rock-red-bright">
-            {metadata.online ? 'Ao Vivo' : 'Offline'}
+          <span className="w-[118px] truncate text-center font-condensed text-sm font-semibold uppercase tracking-[0.25em] text-rock-red-bright">
+            {liveLabel}
           </span>
         </div>
 

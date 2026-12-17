@@ -87,8 +87,12 @@ export default function NowPlaying() {
             <span
               className={`h-2.5 w-2.5 rounded-full bg-rock-red ${isPlaying ? 'animate-pulse' : ''}`}
             />
-            <span className="font-condensed text-sm font-semibold uppercase tracking-[0.3em] text-rock-red-bright">
-              {metadata.online ? 'Ao Vivo' : 'Offline'}
+            <span className="w-[132px] truncate text-center font-condensed text-sm font-semibold uppercase tracking-[0.3em] text-rock-red-bright">
+              {metadata.online
+                ? 'Ao Vivo'
+                : loading && metadata.updatedAt === 0
+                  ? 'Conectando…'
+                  : 'Offline'}
             </span>
           </div>
 

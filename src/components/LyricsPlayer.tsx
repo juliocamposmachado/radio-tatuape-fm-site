@@ -145,9 +145,10 @@ function getCurrentLyricIndex(lines: LyricLine[], elapsed: number): number {
 // ─── Component ─────────────────────────────────────────────────────────
 
 export default function LyricsPlayer() {
-  const { metadata } = useRadioStatus();
+  const { metadata, loading } = useRadioStatus();
   const currentSong = metadata.currentSong;
   const online = metadata.online;
+  const statusKnown = !loading || metadata.updatedAt > 0;
   const { clock, getTrackElapsedTime, setLyricsOffset } = useSyncClock();
 
   const lastTrackIdRef = useRef('');
@@ -401,7 +402,7 @@ export default function LyricsPlayer() {
           <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
             <Mic className="h-8 w-8 text-white/20" />
             <span className="font-condensed text-sm text-white/40">
-              {online ? 'Aguardando música...' : 'Rádio offline'}
+              {online ? 'Aguardando música...' : statusKnown ? 'Rádio offline' : 'Conectando…'}
             </span>
           </div>
         )}

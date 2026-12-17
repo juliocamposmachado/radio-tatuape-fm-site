@@ -33,6 +33,10 @@ const PlayerContext = createContext<PlayerState | null>(null);
 
 const RECONNECT_DELAY = 4000;
 const MAX_RETRIES = 3;
+// OFFLINE só aparece depois que as tentativas de reconexão se esgotam.
+// Durante a conexão (e nas primeiras falhas), o status fica
+// "connecting" — nada de piscar OFFLINE vermelho ao apertar o play.
+const OFFLINE_AFTER_RETRIES = MAX_RETRIES;
 // Se o stream travar sem erro (conexao pendurada), o navegador dispara
 // 'stalled'/'waiting' e fica em "connecting" para sempre. Este watchdog
 // forca uma reconexao se nada voltar a tocar nesse prazo.
@@ -79,8 +83,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       armStallWatchdog();
     };
     const onError = () => {
-      setStatus('error');
-      scheduleReconnect(true);
+      // Falha transitória não vira OFFLINE na tela: segue
+      // "Conectando…" enquanto houver tentativa de reconexão.
+      if (wantPlay.current) {
+        setStatus('connecting');
+        scheduleReconnect(true);
+      }
     };
     const onStalled = () => {
       setStatus((s) => (s === 'playing' ? 'connecting' : s));
@@ -122,7 +130,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   function scheduleReconnect(force = false) {
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-    if (retryCount.current >= MAX_RETRIES) return;
+    if (retryCount.current >= OFFLINE_AFTER_RETRIES) {
+      // Só agora, com as tentativas esgotadas, a falha é real:
+      // aí sim a tela pode mostrar OFFLINE / erro de conexão.
+      if (wantPlay.current) setStatus('error');
+      return;
+    }
     reconnectTimer.current = setTimeout(() => {
       retryCount.current += 1;
       doPlay(force);
@@ -145,9 +158,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     setStatus('connecting');
-    audio.play().catch(() => {
-      setStatus('error');
-      scheduleReconnect(true);
+    audio.play().catch((err: unknown) => {
+      // AbortError = play interrompido por load()/pause() — não é
+      // falha de conexão e nunca deve piscar OFFLINE.
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (wantPlay.current) {
+        setStatus('connecting');
+        scheduleReconnect(true);
+      }
     });
   }
 
