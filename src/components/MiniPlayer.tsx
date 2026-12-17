@@ -92,29 +92,6 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           )}
         </button>
 
-        {/* Pedir música (Jukebox) — largura fixa por faixa de tela:
-            xs: só ícone (44px) · sm: "Pedir" (72px) · md: completo (148px) · lg: completo (168px) */}
-        <button
-          onClick={goToRequests}
-          aria-label="Pedir música"
-          className={`flex h-11 shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full border border-rock-red/50 font-condensed text-sm font-semibold uppercase tracking-wider text-white transition-colors hover:bg-rock-red/15 hover:text-rock-red-bright ${
-            tier === 'xs'
-              ? 'w-11'
-              : tier === 'sm'
-                ? 'w-[72px]'
-                : tier === 'md'
-                  ? 'w-[148px]'
-                  : 'w-[168px]'
-          }`}
-        >
-          <Music className="h-4 w-4 shrink-0 text-rock-red" />
-          {tier === 'md' || tier === 'lg' ? (
-            <span className="whitespace-nowrap">Pedir música</span>
-          ) : tier === 'sm' ? (
-            <span className="whitespace-nowrap">Pedir</span>
-          ) : null}
-        </button>
-
         {/* Volume — a partir de 600px; caixa de largura fixa, o ícone
             de mudo/volume troca sem empurrar nada. */}
         {showVolume && (
