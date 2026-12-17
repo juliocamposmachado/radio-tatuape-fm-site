@@ -25,17 +25,18 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]">
+    <div className="fixed inset-x-0 bottom-0 z-50 overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]">
       {isConnecting && (
         <div className="absolute left-0 top-0 h-0.5 w-full overflow-hidden">
           <div className="h-full w-1/3 animate-marquee bg-rock-red" />
         </div>
       )}
 
-      <div className="container-rock flex items-center gap-3 py-3">
+      {/* Altura FIXA: a barra nunca cresce/encolhe quando a música muda */}
+      <div className="container-rock flex h-16 items-center gap-3 sm:h-[72px]">
         <button
           onClick={onExpand}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden text-left"
           aria-label="Abrir player completo"
         >
           <span
@@ -43,30 +44,30 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
               isPlaying ? 'animate-pulse bg-rock-red' : isOffline ? 'bg-white/30' : 'bg-rock-gold'
             }`}
           />
-          <div className="min-w-0">
-            <p className="truncate font-condensed text-sm font-semibold uppercase tracking-wider text-white">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <p className="h-5 truncate font-condensed text-sm font-semibold uppercase leading-5 tracking-wider text-white">
               {isConnecting ? 'Conectando...' : isOffline ? 'Offline' : 'Ao Vivo'}
             </p>
-            <p className="truncate font-condensed text-sm tracking-wide text-white/70">
+            <p className="h-5 truncate font-condensed text-sm leading-5 tracking-wide text-white/70">
               {songLabel}
             </p>
           </div>
-          <Equalizer active={isPlaying} bars={4} className="hidden h-5 sm:flex" />
+          <Equalizer active={isPlaying} bars={4} className="hidden h-5 w-[26px] shrink-0 sm:flex" />
         </button>
 
-        {/* Pedir música (Jukebox) */}
+        {/* Pedir música (Jukebox) — largura fixa, não se move com o título */}
         <button
           onClick={goToRequests}
           aria-label="Pedir música"
-          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-rock-red/50 px-3 font-condensed text-sm font-semibold uppercase tracking-wider text-white transition hover:bg-rock-red/15 hover:text-rock-red-bright active:scale-95 sm:px-4"
+          className="flex h-11 w-[92px] shrink-0 items-center justify-center gap-2 rounded-full border border-rock-red/50 font-condensed text-sm font-semibold uppercase tracking-wider text-white transition hover:bg-rock-red/15 hover:text-rock-red-bright active:scale-95 sm:w-[168px]"
         >
-          <Music className="h-4 w-4 text-rock-red" />
+          <Music className="h-4 w-4 shrink-0 text-rock-red" />
           <span className="hidden sm:inline">Pedir música</span>
           <span className="sm:hidden">Pedir</span>
         </button>
 
-        {/* Volume — desktop only */}
-        <div className="hidden items-center gap-2 md:flex">
+        {/* Volume — desktop only, largura fixa */}
+        <div className="hidden w-[132px] shrink-0 items-center justify-end gap-2 md:flex">
           <button
             onClick={toggleMute}
             aria-label={muted ? 'Ativar som' : 'Silenciar'}

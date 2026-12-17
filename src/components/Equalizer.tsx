@@ -14,7 +14,8 @@ export default function Equalizer({ active, bars = 5, className = '' }: Equalize
             active ? 'animate-eq' : 'opacity-30'
           }`}
           style={{
-            height: active ? undefined : '20%',
+            height: '100%',
+            transform: active ? undefined : 'scaleY(0.2)',
             animationDelay: `${i * 0.12}s`,
             animationDuration: `${0.7 + (i % 3) * 0.15}s`,
           }}
