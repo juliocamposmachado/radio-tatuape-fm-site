@@ -47,6 +47,16 @@
 }
 
 @layer components {
+
+  /* Trava de layout (Julio, 2026-12-17): nada maior que a tela,
+     nada muda de tamanho sozinho. */
+  html, body {
+    overflow-x: clip;
+    max-width: 100vw;
+    overscroll-behavior-y: none;
+  }
+  body { position: relative; }
+
   .container-rock {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }

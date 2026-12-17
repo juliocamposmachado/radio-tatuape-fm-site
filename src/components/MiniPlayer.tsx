@@ -46,7 +46,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]">
+    <div className="fixed inset-x-0 bottom-0 z-50 w-full max-w-[100vw] transform-gpu overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]" style={{ height: 'calc(64px + env(safe-area-inset-bottom, 0px))', maxHeight: 'calc(64px + env(safe-area-inset-bottom, 0px))' }}>
       {/* Indicador de conexão: faixa estática (só opacidade pulsa).
           Sem deslocamento horizontal — nada se mexe na barra. */}
       {isConnecting && (
@@ -58,7 +58,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
 
       {/* Altura FIXA: 64px no celular, 72px a partir de sm.
           min/max travam qualquer tentativa de crescer/encolher. */}
-      <div className="container-rock flex h-16 max-h-16 min-h-16 items-center gap-3 overflow-hidden sm:h-[72px] sm:max-h-[72px] sm:min-h-[72px]">
+      <div className="mx-auto flex h-16 max-h-16 min-h-16 w-full max-w-7xl items-center gap-3 overflow-hidden px-4 sm:h-[72px] sm:max-h-[72px] sm:min-h-[72px] sm:px-6 lg:px-8">
         <button
           onClick={onExpand}
           className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden text-left"
