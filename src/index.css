@@ -241,6 +241,30 @@ audio {
   }
 }
 
+/* Dentro do aplicativo desktop (Electron sob Wine), os efeitos pesados
+   de pintura (backdrop-blur, brilho com blur gigante, textura SVG com
+   turbulencia, animacoes continuas) quebram a rasterizacao e a janela
+   fica preta. No app eles desligam; no navegador o visual segue igual. */
+html[data-radio-desktop-app="1"] .texture-noise {
+  display: none;
+}
+html[data-radio-desktop-app="1"] [class*="backdrop-blur"] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-radio-desktop-app="1"] .hero-bg-anim,
+html[data-radio-desktop-app="1"] .hero-shine {
+  animation: none;
+}
+html[data-radio-desktop-app="1"] .animate-wave,
+html[data-radio-desktop-app="1"] .animate-fadeUp {
+  animation: none;
+}
+html[data-radio-desktop-app="1"] .blur-\[130px\] {
+  filter: none;
+  opacity: 0.35;
+}
+
 @media (max-height: 640px) {
   section.hero-section {
     padding-top: 4.5rem;
