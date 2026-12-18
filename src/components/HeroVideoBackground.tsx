@@ -112,6 +112,8 @@ export default function HeroVideoBackground() {
   const expectedDurationRef = useRef(0);
   // Clipe exato (fonte do MP3): dispensa o portão de duração.
   const exactClipRef = useRef(false);
+  // Ajuste de sincronia do clipe exato (intro do vídeo != intro do MP3).
+  const clipOffsetRef = useRef(0);
   const loadTimeoutRef = useRef<number | null>(null);
   const bumperVideoRef = useRef<HTMLVideoElement | null>(null);
   const loopVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -368,6 +370,7 @@ export default function HeroVideoBackground() {
 
     expectedDurationRef.current = 0;
     exactClipRef.current = false;
+    clipOffsetRef.current = 0;
     loadRetriesRef.current = 0;
     durationGateOffRef.current = false;
     loadedVideoRef.current = null;
@@ -390,6 +393,12 @@ export default function HeroVideoBackground() {
       if (exactId && !blockedIdsRef.current.has(exactId)) {
         exactClipRef.current = true;
         clipTrackKeyRef.current = trackKey;
+        // Offset medido por impressão digital vale só para este vídeo.
+        getTrackInfo(artist, title).then((info) => {
+          if (token === searchTokenRef.current) {
+            clipOffsetRef.current = info.videoId === exactId ? info.videoOffset : 0;
+          }
+        });
         queueRef.current = [exactId];
         setQueue([exactId]);
         setIndex(0);
@@ -591,7 +600,10 @@ export default function HeroVideoBackground() {
 
     // Seek além do fim do clipe trava alguns embeds em ENDED/CUED:
     // com a duração da faixa conhecida, o início gira dentro dela.
-    let startSeconds = Math.max(0, Math.floor(getTrackElapsedTime() + clock.videoOffset));
+    let startSeconds = Math.max(
+      0,
+      Math.floor(getTrackElapsedTime() + clock.videoOffset + clipOffsetRef.current),
+    );
     const trackDuration = expectedDurationRef.current;
     if (trackDuration > 0 && startSeconds >= trackDuration) {
       startSeconds = startSeconds % trackDuration;
@@ -684,7 +696,7 @@ export default function HeroVideoBackground() {
           setFailed(true);
           return;
         }
-        const expected = Math.max(0, elapsed + clock.videoOffset);
+        const expected = Math.max(0, elapsed + clock.videoOffset + clipOffsetRef.current);
         const expectedInVideo = expected % duration;
         if (Math.abs(current - expectedInVideo) > 3) {
           player.seekTo(expectedInVideo, true);

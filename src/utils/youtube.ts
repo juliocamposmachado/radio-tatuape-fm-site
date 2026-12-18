@@ -209,6 +209,12 @@ export interface TrackInfo {
    * do arquivo). É o casamento perfeito: o clipe é a fonte do áudio.
    */
   videoId: string;
+  /**
+   * Ajuste de sincronia do clipe exato (segundos): intro do vídeo
+   * diferente da do MP3, medido por impressão digital do áudio.
+   * 0 quando o vídeo é a fonte direta do MP3.
+   */
+  videoOffset: number;
 }
 
 const infoCache = new Map<string, Promise<TrackInfo>>();
@@ -233,7 +239,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '' };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0 };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -244,12 +250,17 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           title?: string;
           duration?: number;
           video_id?: string | null;
+          video_offset?: number | null;
         }>;
       };
       const tracks = data.tracks || [];
       const toInfo = (tr: (typeof tracks)[number]): TrackInfo => ({
         duration: tr.duration && tr.duration > 0 ? tr.duration : 0,
         videoId: tr.video_id && isValidVideoId(tr.video_id) ? tr.video_id : '',
+        videoOffset:
+          typeof tr.video_offset === 'number' && Number.isFinite(tr.video_offset)
+            ? tr.video_offset
+            : 0,
       });
       const aS = squash(artist);
       const sS = squash(title);
