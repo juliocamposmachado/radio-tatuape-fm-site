@@ -22,6 +22,7 @@ import Schedule from '@/components/Schedule';
 import ListenOnline from '@/components/ListenOnline'; import LivePage from '@/components/LivePage';
 import Location from '@/components/Location';
 import SocialLinks from '@/components/SocialLinks';
+import MuseInvite from '@/components/MuseInvite';
 import Footer from '@/components/Footer';
 import MiniPlayer from '@/components/MiniPlayer';
 import PlayerModal from '@/components/PlayerModal';
@@ -105,6 +106,7 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
         <ListenOnline onListenLive={openPlayer} /> <GallerySection />
         <Location />
         <SocialLinks />
+        <MuseInvite />
       </main>
 
       <Footer />

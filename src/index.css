@@ -203,6 +203,15 @@ audio {
   from { transform: scale(1.02) translate3d(-0.6%, -0.4%, 0); }
   to { transform: scale(1.12) translate3d(0.8%, 0.6%, 0); }
 }
+/* Anel neon do logo animado: gira devagar nas cores do logo. */
+.animated-logo-ring {
+  animation: logoRingSpin 24s linear infinite;
+  will-change: transform;
+}
+@keyframes logoRingSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
 .hero-shine {
   position: absolute;
   inset: 0;

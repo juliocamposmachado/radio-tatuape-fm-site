@@ -5,6 +5,7 @@ import { usePlayer } from '@/context/PlayerContext';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import Equalizer from './Equalizer';
 import HeroVideoBackground from './HeroVideoBackground';
+import AnimatedLogo from './AnimatedLogo';
 
 interface HeroProps {
   onListenLive: () => void;
@@ -43,8 +44,11 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
 
   return (
     <section id="inicio" className={`hero-section relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] pb-36 pt-24 sm:pt-28 ${recolhido ? 'hero-recolhido' : ''}`}>
-      {/* Fundo animado: a arte do logo respira devagar (zoom/pan sutil) */}
-      <div className="hero-bg-anim pointer-events-none" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }} />
+      {/* Fundo: logo animado pulsando no ritmo da música da rádio.
+          Entre as músicas ele segue vivo (respira devagar), sem
+          interferir no áudio nem no clipe de fundo. */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#160606_0%,#0a0a0a_70%)]" />
+      <AnimatedLogo />
 
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />

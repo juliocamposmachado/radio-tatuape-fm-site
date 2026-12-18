@@ -66,6 +66,9 @@ interface PlayerState {
   setNotificationChoice: (choice: NotificationChoice) => void;
   eqStatus: EqStatus;
   ensureEq: () => Promise<EqStatus>;
+  // Energia do áudio por banda (0–255), para visuais que pulsam com a
+  // música. Null quando a cadeia WebAudio ainda não está ativa.
+  getBandEnergy: () => { low: number; mid: number; presence: number; high: number } | null;
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -612,6 +615,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const getBandEnergy = useCallback(() => {
+    const analyser = analyserRef.current;
+    const ctx = audioCtxRef.current;
+    if (!analyser || !ctx) return null;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    const binHz = ctx.sampleRate / analyser.fftSize;
+    const band = (from: number, to: number) => {
+      const a = Math.max(0, Math.floor(from / binHz));
+      const b = Math.min(data.length - 1, Math.ceil(to / binHz));
+      let sum = 0;
+      let n = 0;
+      for (let i = a; i <= b; i += 1) {
+        sum += data[i];
+        n += 1;
+      }
+      return n ? sum / n : 0;
+    };
+    return {
+      low: band(40, 180),
+      mid: band(400, 1200),
+      presence: band(2000, 4500),
+      high: band(7000, 12000),
+    };
+  }, []);
+
   const value: PlayerState = useMemo(
     () => ({
       status,
@@ -635,6 +664,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setNotificationChoice,
       eqStatus,
       ensureEq,
+      getBandEnergy,
     }),
     // play/pause/toggle/setVolume/toggleMute/retry são recriadas a
     // cada render (como no código original); o memo aqui só evita
