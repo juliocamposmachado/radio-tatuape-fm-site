@@ -112,8 +112,11 @@
     var i = 0;
     seqTimer = setInterval(function () { i = (i + 1) % FRAMES.andar.length; setFrame(FRAMES.andar[i]); }, 140);
     var maxRight = Math.max(14, window.innerWidth - 230);
-    wrap.style.right = (14 + Math.random() * maxRight) + "px";
-    stateTimer = setTimeout(function () { stopSeq(); wave(); }, 4200);
+    var atual = parseFloat(wrap.style.right) || 14;
+    var destino = 14 + Math.random() * maxRight;
+    img.style.transform = destino > atual ? "scaleX(-1)" : "scaleX(1)";
+    wrap.style.right = destino + "px";
+    stateTimer = setTimeout(function () { stopSeq(); img.style.transform = "scaleX(1)"; wave(); }, 4200);
   }
   function schedule(ms) {
     if (stateTimer) clearTimeout(stateTimer);
@@ -121,7 +124,7 @@
     stateTimer = setTimeout(function () {
       if (document.hidden || panel.style.display === "block") { schedule(6000); return; }
       var r = Math.random();
-      if (r < 0.4) stroll(); else if (r < 0.65) wave(); else if (r < 0.85) dance(); else sit();
+      if (r < 0.55) stroll(); else if (r < 0.75) wave(); else if (r < 0.9) dance(); else sit();
     }, ms);
   }
   // Entrada: chega andando da direita e acena.
