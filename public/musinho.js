@@ -20,14 +20,14 @@
   var css = document.createElement("style");
   css.textContent = [
     "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif;text-align:center;transition:right 4s linear}",
-    "#musinho{width:96px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
-    "#musinho img{height:112px;width:auto;display:block;margin:0 auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}",
+    "#musinho{width:148px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
+    "#musinho img{height:172px;width:auto;display:block;margin:0 auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}",
     "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}",
     "#musinho.walking{animation:mus-lean .5s ease-in-out infinite}",
     "@keyframes mus-lean{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}",
     "#musinho.dancing{animation:mus-dance .45s ease-in-out infinite}",
     "@keyframes mus-dance{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-12px) rotate(4deg)}}",
-    "#musinho-tip{background:#111;color:#fff;border:2px solid #ffd400;border-radius:12px;padding:6px 10px;font-size:13px;max-width:190px;margin:0 auto 6px;box-shadow:0 4px 14px rgba(0,0,0,.35)}",
+    "#musinho-tip{background:#111;color:#fff;border:2px solid #ffd400;border-radius:12px;padding:6px 10px;font-size:13px;max-width:240px;margin:0 auto 6px;box-shadow:0 4px 14px rgba(0,0,0,.35)}",
     "#musinho-panel{display:none;width:300px;max-width:88vw;background:#141414;color:#f5f5f5;border:2px solid #ffd400;border-radius:16px;padding:12px;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.5)}",
     "#musinho-panel h4{margin:0 0 4px;font-size:15px;color:#ffd400}",
     "#musinho-panel p{margin:0 0 8px;font-size:12px;color:#bbb}",
@@ -111,7 +111,7 @@
     mode = "walk"; stopSeq(); mus.classList.add("walking");
     var i = 0;
     seqTimer = setInterval(function () { i = (i + 1) % FRAMES.andar.length; setFrame(FRAMES.andar[i]); }, 140);
-    var maxRight = Math.max(14, window.innerWidth - 340);
+    var maxRight = Math.max(14, window.innerWidth - 230);
     wrap.style.right = (14 + Math.random() * maxRight) + "px";
     stateTimer = setTimeout(function () { stopSeq(); wave(); }, 4200);
   }
@@ -126,7 +126,7 @@
   }
   // Entrada: chega andando da direita e acena.
   if (!reduced) {
-    wrap.style.transition = "none"; wrap.style.right = "-140px";
+    wrap.style.transition = "none"; wrap.style.right = "-220px";
     requestAnimationFrame(function () {
       wrap.style.transition = "right 3.2s linear";
       mode = "walk"; mus.classList.add("walking");
