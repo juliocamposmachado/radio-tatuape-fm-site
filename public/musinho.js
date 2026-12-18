@@ -3,21 +3,25 @@
 (function () {
   var API = "https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho/";
   var BASE = (document.currentScript && document.currentScript.src || "").replace(/musinho\.js.*$/, "");
+  var S = BASE + "musinho-sprites/";
   var FRAMES = {
-    parado: BASE + "musinho-sprites/bebe-parado.png",
-    andarEsq: BASE + "musinho-sprites/bebe-andar-esq.png",
-    andar: BASE + "musinho-sprites/bebe-andar.png",
-    andarDir: BASE + "musinho-sprites/bebe-andar-dir.png",
-    acenar: BASE + "musinho-sprites/bebe-acenar.png",
-    dancar: BASE + "musinho-sprites/bebe-dancar.png"
+    parado: S + "parado.png",
+    piscar: S + "piscar.png",
+    acenarBaixo: S + "acenar-baixo.png",
+    acenarAlto: S + "acenar-alto.png",
+    dancarEsq: S + "dancar-esq.png",
+    dancarDir: S + "dancar-dir.png",
+    pular: S + "pular.png",
+    sentado: S + "sentado.png",
+    andar: [S+"andar-1.png",S+"andar-2.png",S+"andar-3.png",S+"andar-4.png",S+"andar-5.png",S+"andar-6.png",S+"andar-7.png",S+"andar-8.png"]
   };
-  Object.keys(FRAMES).forEach(function (k) { var i = new Image(); i.src = FRAMES[k]; });
+  Object.keys(FRAMES).forEach(function (k) { var v = FRAMES[k]; (Array.isArray(v) ? v : [v]).forEach(function (u) { var i = new Image(); i.src = u; }); });
 
   var css = document.createElement("style");
   css.textContent = [
     "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif;text-align:center;transition:right 4s linear}",
     "#musinho{width:96px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
-    "#musinho img{width:96px;height:auto;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}",
+    "#musinho img{height:112px;width:auto;display:block;margin:0 auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}",
     "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}",
     "#musinho.walking{animation:mus-lean .5s ease-in-out infinite}",
     "@keyframes mus-lean{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}",
@@ -57,32 +61,52 @@
 
   var mus = wrap.querySelector("#musinho"), img = wrap.querySelector("#musinho-img"), panel = wrap.querySelector("#musinho-panel");
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var mode = "idle"; // idle | walk | wave | dance
-  var walkSeq = [FRAMES.andarEsq, FRAMES.andar, FRAMES.andarDir, FRAMES.andar];
-  var wi = 0, walkTimer = null, stateTimer = null;
-
+  var mode = "idle"; // idle | walk | wave | dance | sit
+  var seqTimer = null, stateTimer = null, blinkTimer = null;
   function setFrame(src) { if (img.getAttribute("src") !== src) img.src = src; }
-  function stopWalk() { if (walkTimer) { clearInterval(walkTimer); walkTimer = null; } mus.classList.remove("walking"); }
+  function playSeq(frames, ms, done) {
+    var i = 0; setFrame(frames[0]);
+    seqTimer = setInterval(function () {
+      i++;
+      if (i >= frames.length) { clearInterval(seqTimer); seqTimer = null; if (done) done(); return; }
+      setFrame(frames[i]);
+    }, ms);
+  }
+  function stopSeq() { if (seqTimer) { clearInterval(seqTimer); seqTimer = null; } mus.classList.remove("walking"); mus.classList.remove("dancing"); }
+  function startBlink() {
+    stopBlink();
+    blinkTimer = setInterval(function () {
+      if (mode !== "idle" || document.hidden) return;
+      setFrame(FRAMES.piscar);
+      setTimeout(function () { if (mode === "idle") setFrame(FRAMES.parado); }, 180);
+    }, 3400);
+  }
+  function stopBlink() { if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; } }
   function idle() {
-    mode = "idle"; stopWalk(); mus.classList.remove("dancing");
-    setFrame(FRAMES.parado);
+    mode = "idle"; stopSeq(); setFrame(FRAMES.parado);
     wrap.style.right = "14px";
-    schedule(9000 + Math.random() * 8000);
+    startBlink();
+    schedule(8000 + Math.random() * 7000);
   }
   function wave() {
-    mode = "wave"; stopWalk(); setFrame(FRAMES.acenar);
-    stateTimer = setTimeout(idle, 2600);
+    mode = "wave"; stopSeq();
+    playSeq([FRAMES.acenarBaixo, FRAMES.acenarAlto, FRAMES.acenarBaixo, FRAMES.acenarAlto, FRAMES.acenarBaixo, FRAMES.parado], 260, idle);
   }
   function dance() {
-    mode = "dance"; stopWalk(); setFrame(FRAMES.dancar); mus.classList.add("dancing");
-    stateTimer = setTimeout(function () { mus.classList.remove("dancing"); idle(); }, 3400);
+    mode = "dance"; stopSeq(); mus.classList.add("dancing");
+    playSeq([FRAMES.dancarEsq, FRAMES.pular, FRAMES.dancarDir, FRAMES.pular, FRAMES.dancarEsq, FRAMES.pular, FRAMES.dancarDir, FRAMES.parado], 240, function () { mus.classList.remove("dancing"); idle(); });
+  }
+  function sit() {
+    mode = "sit"; stopSeq(); setFrame(FRAMES.sentado);
+    stateTimer = setTimeout(idle, 5000);
   }
   function stroll() {
-    mode = "walk"; mus.classList.add("walking");
-    walkTimer = setInterval(function () { wi = (wi + 1) % walkSeq.length; setFrame(walkSeq[wi]); }, 220);
-    var maxRight = Math.max(14, window.innerWidth - 320);
+    mode = "walk"; stopSeq(); mus.classList.add("walking");
+    var i = 0;
+    seqTimer = setInterval(function () { i = (i + 1) % FRAMES.andar.length; setFrame(FRAMES.andar[i]); }, 140);
+    var maxRight = Math.max(14, window.innerWidth - 340);
     wrap.style.right = (14 + Math.random() * maxRight) + "px";
-    stateTimer = setTimeout(function () { stopWalk(); wave(); }, 4200);
+    stateTimer = setTimeout(function () { stopSeq(); wave(); }, 4200);
   }
   function schedule(ms) {
     if (stateTimer) clearTimeout(stateTimer);
@@ -90,20 +114,31 @@
     stateTimer = setTimeout(function () {
       if (document.hidden || panel.style.display === "block") { schedule(6000); return; }
       var r = Math.random();
-      if (r < 0.45) stroll(); else if (r < 0.75) wave(); else dance();
+      if (r < 0.4) stroll(); else if (r < 0.65) wave(); else if (r < 0.85) dance(); else sit();
     }, ms);
   }
-  schedule(5000);
+  // Entrada: chega andando da direita e acena.
+  if (!reduced) {
+    wrap.style.transition = "none"; wrap.style.right = "-140px";
+    requestAnimationFrame(function () {
+      wrap.style.transition = "right 3.2s linear";
+      mode = "walk"; mus.classList.add("walking");
+      var ei = 0;
+      seqTimer = setInterval(function () { ei = (ei + 1) % FRAMES.andar.length; setFrame(FRAMES.andar[ei]); }, 140);
+      wrap.style.right = "14px";
+      setTimeout(function () { stopSeq(); wrap.style.transition = "right 4s linear"; wave(); }, 3300);
+    });
+  } else { schedule(5000); }
 
   mus.addEventListener("click", function () {
     if (stateTimer) clearTimeout(stateTimer);
-    stopWalk(); mus.classList.remove("dancing"); setFrame(FRAMES.acenar);
+    stopSeq(); setFrame(FRAMES.acenarAlto);
     panel.style.display = panel.style.display === "block" ? "none" : "block";
     if (panel.style.display === "block") wrap.querySelector("#musinho-input").focus();
     else idle();
   });
   mus.addEventListener("mouseenter", function () {
-    if (mode === "idle" && panel.style.display !== "block") setFrame(FRAMES.acenar);
+    if (mode === "idle" && panel.style.display !== "block") setFrame(FRAMES.acenarAlto);
   });
   mus.addEventListener("mouseleave", function () {
     if (mode === "idle") setFrame(FRAMES.parado);
