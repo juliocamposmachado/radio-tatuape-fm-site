@@ -146,6 +146,14 @@ export default function HeroVideoBackground() {
   // desistir na primeira demora deixava o hero só no logo a faixa toda
   // (Julio, 2026-12-18: "entra logo mas aí não entra o clipe").
   const loadRetriesRef = useRef(0);
+  // Vídeos que o YouTube recusou no embed (erro 101/150: incorporação
+  // bloqueada — comum em VEVO, inclusive no clipe exato de origem do
+  // MP3). Bloqueado não se recarrega: avança e, se a fila era só o
+  // exato, a busca ranqueada monta a fila reserva.
+  const blockedIdsRef = useRef<Set<string>>(new Set());
+  const fallbackLoadedRef = useRef(false);
+  const trackRef = useRef({ artist: '', title: '', version: '' });
+  const lastSearchTrackRef = useRef('');
   // Muda a cada retry para o efeito de troca rodar de novo mesmo
   // quando o videoId recarregado é o mesmo.
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -156,7 +164,10 @@ export default function HeroVideoBackground() {
   // estar errada (catálogo casou outra faixa): uma passada sem portão.
   const durationGateOffRef = useRef(false);
 
-  const tryNextVideo = useCallback(() => {
+  const tryNextVideo = useCallback((reason: 'timeout' | 'error' | 'gate' = 'timeout') => {
+    const currentId = queueRef.current[indexRef.current];
+    if (reason === 'error' && currentId) blockedIdsRef.current.add(currentId);
+
     const next = indexRef.current + 1;
     if (next < queueRef.current.length) {
       indexRef.current = next;
@@ -165,9 +176,11 @@ export default function HeroVideoBackground() {
       playingRef.current = false;
       return;
     }
-    // Fila esgotada: recarrega o candidato atual algumas vezes antes
-    // de declarar falha — demora de rede não é clipe errado.
-    if (loadRetriesRef.current < 2 && queueRef.current.length > 0) {
+
+    // Fila esgotada por demora: recarrega o candidato algumas vezes
+    // antes de desistir — demora de rede não é clipe errado. Erro de
+    // embed não recarrega o mesmo vídeo (bloqueado continua bloqueado).
+    if (reason === 'timeout' && loadRetriesRef.current < 2 && queueRef.current.length > 0) {
       loadRetriesRef.current += 1;
       loadedVideoRef.current = null;
       indexRef.current = 0;
@@ -178,6 +191,38 @@ export default function HeroVideoBackground() {
       setReloadNonce((n) => n + 1);
       return;
     }
+
+    // A fila era só o clipe exato (ou acabou): monta a reserva pela
+    // busca ranqueada, sem os vídeos bloqueados. Sem isto, um exato
+    // com embed bloqueado (101/150) deixava o hero só no logo.
+    if (!fallbackLoadedRef.current) {
+      fallbackLoadedRef.current = true;
+      const { artist: a, title: t, version: v } = trackRef.current;
+      if (a || t) {
+        const token = searchTokenRef.current;
+        findYouTubeVideo(a, t, v, true).then((ids) => {
+          if (token !== searchTokenRef.current) return;
+          const usable = ids.filter((id) => !blockedIdsRef.current.has(id)).slice(0, 12);
+          if (usable.length > 0) {
+            exactClipRef.current = false;
+            loadRetriesRef.current = 0;
+            loadedVideoRef.current = null;
+            queueRef.current = usable;
+            setQueue(usable);
+            indexRef.current = 0;
+            setIndex(0);
+            setIsPlaying(false);
+            playingRef.current = false;
+            setFailed(false);
+            setReloadNonce((n) => n + 1);
+          } else {
+            setFailed(true);
+          }
+        });
+        return;
+      }
+    }
+
     if (!durationGateOffRef.current && queueRef.current.length > 0) {
       durationGateOffRef.current = true;
       loadRetriesRef.current = 0;
@@ -316,6 +361,14 @@ export default function HeroVideoBackground() {
     loadRetriesRef.current = 0;
     durationGateOffRef.current = false;
     loadedVideoRef.current = null;
+    trackRef.current = { artist, title, version };
+    // Bloqueados e reserva valem por faixa: só zeram quando a faixa
+    // muda de verdade, não num retry do vigia da mesma faixa.
+    if (lastSearchTrackRef.current !== trackKey) {
+      lastSearchTrackRef.current = trackKey;
+      blockedIdsRef.current = new Set();
+      fallbackLoadedRef.current = false;
+    }
     getTrackInfo(artist, title).then((info) => {
       if (token === searchTokenRef.current) expectedDurationRef.current = info.duration;
     });
@@ -324,7 +377,7 @@ export default function HeroVideoBackground() {
     // Só quando a biblioteca não sabe a origem é que a busca decide.
     resolveExactClip(artist, title).then((exactId) => {
       if (token !== searchTokenRef.current) return;
-      if (exactId) {
+      if (exactId && !blockedIdsRef.current.has(exactId)) {
         exactClipRef.current = true;
         queueRef.current = [exactId];
         setQueue([exactId]);
@@ -333,9 +386,12 @@ export default function HeroVideoBackground() {
         setFailed(false);
         return;
       }
-      findYouTubeVideo(artist, title, version).then((ids) => {
+      // skipExact: o exato já foi resolvido acima (ausente ou bloqueado
+      // no embed); aqui só interessam os candidatos da busca.
+      findYouTubeVideo(artist, title, version, true).then((ids) => {
         if (token !== searchTokenRef.current) return;
-        const limitedIds = ids.slice(0, 12);
+        fallbackLoadedRef.current = true;
+        const limitedIds = ids.filter((id) => !blockedIdsRef.current.has(id)).slice(0, 12);
         queueRef.current = limitedIds;
         setQueue(limitedIds);
         setIndex(0);
@@ -362,7 +418,9 @@ export default function HeroVideoBackground() {
       }
     }
     if (bumperTimeoutRef.current !== null) window.clearTimeout(bumperTimeoutRef.current);
-    bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
+    if (!window.location.search.includes('bumper=teste')) {
+      bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
+    }
   }, [allowed, trackKey]);
 
   // Loop preto sem clipe: fundo vivo quando não há clipe tocando.
@@ -436,7 +494,7 @@ export default function HeroVideoBackground() {
                 getCandidateScore(loadedVideoRef.current || ''),
               )
             ) {
-              tryNextVideo();
+              tryNextVideo('gate');
               return;
             }
             playingRef.current = true;
@@ -464,7 +522,7 @@ export default function HeroVideoBackground() {
         },
         onError: (event) => {
           console.warn('[HERO VIDEO] embed error', event.data);
-          tryNextVideo();
+          tryNextVideo('error');
         },
       },
     });
@@ -535,10 +593,10 @@ export default function HeroVideoBackground() {
         return;
       }
       if (failed) {
-        loadRetriesRef.current = 0;
-        loadedVideoRef.current = null;
-        setFailed(false);
-        setReloadNonce((n) => n + 1);
+        // Refaz a resolução da faixa (exato bloqueado é pulado e a
+        // busca monta candidatos novos) em vez de recarregar a
+        // mesma fila que já falhou.
+        setSearchRetry((n) => n + 1);
         return;
       }
       const player = playerRef.current;
@@ -638,7 +696,16 @@ export default function HeroVideoBackground() {
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            onEnded={() => setBumperActive(false)}
+            onEnded={(event) => {
+              // Modo de prova (?bumper=teste): repete o bumper para a
+              // verificação visual conseguir fotografar a transição.
+              if (window.location.search.includes('bumper=teste')) {
+                event.currentTarget.currentTime = 0;
+                void event.currentTarget.play().catch(() => undefined);
+                return;
+              }
+              setBumperActive(false);
+            }}
             className="absolute inset-0 h-full w-full object-cover"
             style={{
               opacity: bumperActive ? 1 : 0,
