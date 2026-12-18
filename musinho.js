@@ -1,17 +1,28 @@
 /* Musinho — DJ mascote animado da Radio Tatuape FM, criada por Julio Cesar Campos Machado */
+/* Avatar oficial aprovado: sprites do bebe (referencia travada) em musinho-sprites/ */
 (function () {
   var API = "https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho/";
+  var BASE = (document.currentScript && document.currentScript.src || "").replace(/musinho\.js.*$/, "");
+  var FRAMES = {
+    parado: BASE + "musinho-sprites/bebe-parado.png",
+    andarEsq: BASE + "musinho-sprites/bebe-andar-esq.png",
+    andar: BASE + "musinho-sprites/bebe-andar.png",
+    andarDir: BASE + "musinho-sprites/bebe-andar-dir.png",
+    acenar: BASE + "musinho-sprites/bebe-acenar.png",
+    dancar: BASE + "musinho-sprites/bebe-dancar.png"
+  };
+  Object.keys(FRAMES).forEach(function (k) { var i = new Image(); i.src = FRAMES[k]; });
+
   var css = document.createElement("style");
   css.textContent = [
-    "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif;text-align:center}",
-    "#musinho{width:104px;height:116px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
-    "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}",
-    "#musinho .eye{animation:mus-blink 4s infinite;transform-origin:center}",
-    "@keyframes mus-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}",
-    "#musinho .arm-wave{animation:mus-wave 1.6s ease-in-out infinite;transform-origin:88px 62px}",
-    "@keyframes mus-wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-24deg)}}",
-    "#musinho.spin{animation:mus-spin .7s ease-in-out}",
-    "@keyframes mus-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}",
+    "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif;text-align:center;transition:right 4s linear}",
+    "#musinho{width:96px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
+    "#musinho img{width:96px;height:auto;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}",
+    "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}",
+    "#musinho.walking{animation:mus-lean .5s ease-in-out infinite}",
+    "@keyframes mus-lean{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}",
+    "#musinho.dancing{animation:mus-dance .45s ease-in-out infinite}",
+    "@keyframes mus-dance{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-12px) rotate(4deg)}}",
     "#musinho-tip{background:#111;color:#fff;border:2px solid #ffd400;border-radius:12px;padding:6px 10px;font-size:13px;max-width:190px;margin:0 auto 6px;box-shadow:0 4px 14px rgba(0,0,0,.35)}",
     "#musinho-panel{display:none;width:300px;max-width:88vw;background:#141414;color:#f5f5f5;border:2px solid #ffd400;border-radius:16px;padding:12px;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.5)}",
     "#musinho-panel h4{margin:0 0 4px;font-size:15px;color:#ffd400}",
@@ -19,9 +30,11 @@
     "#musinho-log{height:170px;overflow-y:auto;background:#1e1e1e;border-radius:10px;padding:8px;font-size:13px;margin-bottom:8px}",
     "#musinho-log .m{margin:4px 0}#musinho-log .u{text-align:right;color:#ffd400}",
     "#musinho-row{display:flex;gap:6px}#musinho-input{flex:1;border-radius:8px;border:1px solid #444;background:#222;color:#fff;padding:8px}",
-    "#musinho-send{background:#ffd400;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}"
+    "#musinho-send{background:#ffd400;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}",
+    "@media (prefers-reduced-motion: reduce){#musinho{animation:none}#musinho-wrap{transition:none}}"
   ].join("");
   document.head.appendChild(css);
+
   var tips = [
     "Oi! Eu sou o Musinho, DJ da Rádio Tatuapé FM! 🎧",
     "Clica em mim pra conversar!",
@@ -32,34 +45,70 @@
   var wrap = document.createElement("div"); wrap.id = "musinho-wrap";
   wrap.innerHTML =
     '<div id="musinho-tip">' + tips[0] + '</div>' +
-    '<div id="musinho" title="Falar com o Musinho">' +
-    '<svg viewBox="0 0 120 132" width="104" height="116">' +
-    '<ellipse cx="60" cy="124" rx="26" ry="5" fill="rgba(0,0,0,.3)"/>' +
-    '<path d="M38 78 q-16 6 -14 22" stroke="#3a6ea5" stroke-width="9" fill="none" stroke-linecap="round"/>' +
-    '<g class="arm-wave"><path d="M82 78 q16 -4 18 -20" stroke="#3a6ea5" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="101" cy="55" r="6" fill="#ffd9a0"/></g>' +
-    '<rect x="36" y="66" width="48" height="46" rx="18" fill="#3a6ea5"/>' +
-    '<rect x="48" y="86" width="24" height="16" rx="4" fill="#ffd400"/><text x="60" y="98" text-anchor="middle" font-size="9" font-weight="bold" fill="#111">DJ</text>' +
-    '<circle cx="60" cy="44" r="26" fill="#ffd9a0"/>' +
-    '<path d="M34 44 a26 26 0 0 1 52 0" fill="none" stroke="#ffd400" stroke-width="7"/>' +
-    '<rect x="28" y="40" width="11" height="20" rx="5" fill="#ffd400"/><rect x="81" y="40" width="11" height="20" rx="5" fill="#ffd400"/>' +
-    '<path d="M86 58 q-2 10 -12 12" stroke="#333" stroke-width="3" fill="none"/><circle cx="72" cy="71" r="3.4" fill="#111"/>' +
-    '<g class="eye"><circle cx="51" cy="44" r="3.2" fill="#111"/><circle cx="69" cy="44" r="3.2" fill="#111"/></g>' +
-    '<path d="M52 55 q8 6 16 0" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="44" cy="52" r="4" fill="#ffb3a0" opacity=".7"/><circle cx="76" cy="52" r="4" fill="#ffb3a0" opacity=".7"/>' +
-    '</svg></div>' +
+    '<div id="musinho" title="Falar com o Musinho"><img id="musinho-img" alt="Musinho, DJ bebê da Rádio Tatuapé FM" src="' + FRAMES.parado + '"></div>' +
     '<div id="musinho-panel"><h4>🎧 Musinho — DJ da Rádio Tatuapé FM</h4>' +
     '<p>Posso te contar a programação, ajudar com pedidos e tirar dúvidas da rádio.</p>' +
     '<div id="musinho-log"></div>' +
     '<div id="musinho-row"><input id="musinho-input" placeholder="Pergunta pro Musinho..."><button id="musinho-send">Enviar</button></div></div>';
   document.body.appendChild(wrap);
+
   var tip = wrap.querySelector("#musinho-tip"), ti = 0;
   setInterval(function () { ti = (ti + 1) % tips.length; tip.textContent = tips[ti]; }, 6000);
-  var mus = wrap.querySelector("#musinho"), panel = wrap.querySelector("#musinho-panel");
+
+  var mus = wrap.querySelector("#musinho"), img = wrap.querySelector("#musinho-img"), panel = wrap.querySelector("#musinho-panel");
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var mode = "idle"; // idle | walk | wave | dance
+  var walkSeq = [FRAMES.andarEsq, FRAMES.andar, FRAMES.andarDir, FRAMES.andar];
+  var wi = 0, walkTimer = null, stateTimer = null;
+
+  function setFrame(src) { if (img.getAttribute("src") !== src) img.src = src; }
+  function stopWalk() { if (walkTimer) { clearInterval(walkTimer); walkTimer = null; } mus.classList.remove("walking"); }
+  function idle() {
+    mode = "idle"; stopWalk(); mus.classList.remove("dancing");
+    setFrame(FRAMES.parado);
+    wrap.style.right = "14px";
+    schedule(9000 + Math.random() * 8000);
+  }
+  function wave() {
+    mode = "wave"; stopWalk(); setFrame(FRAMES.acenar);
+    stateTimer = setTimeout(idle, 2600);
+  }
+  function dance() {
+    mode = "dance"; stopWalk(); setFrame(FRAMES.dancar); mus.classList.add("dancing");
+    stateTimer = setTimeout(function () { mus.classList.remove("dancing"); idle(); }, 3400);
+  }
+  function stroll() {
+    mode = "walk"; mus.classList.add("walking");
+    walkTimer = setInterval(function () { wi = (wi + 1) % walkSeq.length; setFrame(walkSeq[wi]); }, 220);
+    var maxRight = Math.max(14, window.innerWidth - 320);
+    wrap.style.right = (14 + Math.random() * maxRight) + "px";
+    stateTimer = setTimeout(function () { stopWalk(); wave(); }, 4200);
+  }
+  function schedule(ms) {
+    if (stateTimer) clearTimeout(stateTimer);
+    if (reduced) return;
+    stateTimer = setTimeout(function () {
+      if (document.hidden || panel.style.display === "block") { schedule(6000); return; }
+      var r = Math.random();
+      if (r < 0.45) stroll(); else if (r < 0.75) wave(); else dance();
+    }, ms);
+  }
+  schedule(5000);
+
   mus.addEventListener("click", function () {
-    mus.classList.remove("spin"); void mus.offsetWidth; mus.classList.add("spin");
+    if (stateTimer) clearTimeout(stateTimer);
+    stopWalk(); mus.classList.remove("dancing"); setFrame(FRAMES.acenar);
     panel.style.display = panel.style.display === "block" ? "none" : "block";
     if (panel.style.display === "block") wrap.querySelector("#musinho-input").focus();
+    else idle();
   });
+  mus.addEventListener("mouseenter", function () {
+    if (mode === "idle" && panel.style.display !== "block") setFrame(FRAMES.acenar);
+  });
+  mus.addEventListener("mouseleave", function () {
+    if (mode === "idle") setFrame(FRAMES.parado);
+  });
+
   var log = wrap.querySelector("#musinho-log"), input = wrap.querySelector("#musinho-input");
   function add(cls, txt) { var d = document.createElement("div"); d.className = "m " + cls; d.textContent = txt; log.appendChild(d); log.scrollTop = log.scrollHeight; }
   add("", "Oi! Eu sou o Musinho 🎧 Pergunta aí: programação, pedidos, o que quiser saber da rádio!");
