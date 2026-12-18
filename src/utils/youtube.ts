@@ -213,6 +213,17 @@ export interface TrackInfo {
 
 const infoCache = new Map<string, Promise<TrackInfo>>();
 
+/** fetch com teto de tempo: rede pendurada não pode travar o clipe. */
+async function fetchWithTimeout(url: string, init?: RequestInit, ms = 8000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 /**
  * Dados da faixa no catálogo da Jukebox (servidor da rádio): duração
  * real e, quando a biblioteca sabe, o vídeo exato de origem do MP3.
@@ -225,7 +236,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
     const empty: TrackInfo = { duration: 0, videoId: '' };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
-      const resp = await fetch(`${JUKEBOX_API_URL}/catalog?q=${q}`);
+      const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
       if (!resp.ok) return empty;
       const data = (await resp.json()) as {
         tracks?: Array<{
@@ -261,6 +272,13 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
     }
   })();
   infoCache.set(key, promise);
+  // Resultado vazio (falha de rede ou faixa fora do catálogo) não fica
+  // preso no cache: a próxima tentativa consulta de novo.
+  void promise.then((info) => {
+    if (!info.videoId && !info.duration && infoCache.get(key) === promise) {
+      infoCache.delete(key);
+    }
+  });
   return promise;
 }
 
@@ -326,13 +344,18 @@ export async function findYouTubeVideo(
   artist: string,
   title: string,
   version?: string,
+  skipExact = false,
 ): Promise<string[]> {
   const cleanArtist = (artist || '').trim();
   const cleanTitle = (title || '').trim();
   if (!cleanArtist && !cleanTitle) return [];
 
-  const exact = await resolveExactClip(cleanArtist, cleanTitle);
-  if (exact) return [exact];
+  // skipExact: a fila reserva (clipe exato recusado no embed, 101/150)
+  // precisa dos candidatos da busca, não do exato de novo.
+  if (!skipExact) {
+    const exact = await resolveExactClip(cleanArtist, cleanTitle);
+    if (exact) return [exact];
+  }
 
   const cacheKey = `${cleanArtist}|${cleanTitle}|${version || ''}`.toLowerCase();
   const cached = videoCache.get(cacheKey);
@@ -350,7 +373,7 @@ export async function findYouTubeVideo(
   const searchOnce = async (a: string, t: string): Promise<string[]> => {
     const params = new URLSearchParams({ artist: a, title: t });
     if (version) params.set('version', version);
-    const response = await fetch(`${supabaseUrl}/functions/v1/youtube-search?${params}`, { headers });
+    const response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/youtube-search?${params}`, { headers }, 12000);
     const data: SearchResult = await response
       .json()
       .catch(() => ({ videoIds: [], error: 'parse error', errorType: 'PARSER_ERROR' }));

@@ -172,9 +172,12 @@ export default function Jukebox() {
           bloco_atual: string;
           generos?: Record<string, number>;
         }>(`/catalog?${params.toString()}`);
-        setCatTracks((prev) => (append ? [...prev, ...data.tracks] : data.tracks));
-        setCatTotal(data.total);
-        setCatOffset(offset + data.tracks.length);
+        // Resposta parcial do catálogo não pode derrubar a página:
+        // campo ausente vira padrão seguro em vez de undefined.
+        const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+        setCatTracks((prev) => (append ? [...prev, ...tracks] : tracks));
+        setCatTotal(typeof data.total === 'number' ? data.total : tracks.length);
+        setCatOffset(offset + tracks.length);
         setCategorias(data.categorias || {});
         setBlocoNomes(data.bloco_nomes || {});
         setBlocoAtual(data.bloco_atual || '');
