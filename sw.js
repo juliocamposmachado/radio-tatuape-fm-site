@@ -1,7 +1,7 @@
 /* Rádio Tatuapé FM — service worker do PWA.
    Regras: cacheia só o "shell" do site (páginas e arquivos estáticos).
    NUNCA cacheia o stream de áudio nem o status da rádio. */
-const CACHE = 'tatuape-fm-shell-v1';
+const CACHE = 'tatuape-fm-shell-v2';
 const BASE = self.registration.scope; // ex.: https://…/radio-tatuape-fm-site/
 const SHELL = [BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icons/icon-192.png', BASE + 'icons/icon-512.png'];
 
@@ -42,6 +42,12 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => caches.match(BASE + 'index.html'))
     );
+    return;
+  }
+
+  // Musinho (script e sprites): rede primeiro, para o avatar novo aparecer na hora.
+  if (url.pathname.includes('musinho')) {
+    event.respondWith(fetch(request).catch(() => caches.match(request)));
     return;
   }
 
