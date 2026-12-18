@@ -44,6 +44,10 @@ function loadYouTubeApi(): Promise<void> {
 
 function canUseBackgroundVideo(): boolean {
   if (typeof window === 'undefined') return false;
+  // Dentro do aplicativo desktop o embed do YouTube derruba o
+  // renderizador (visto sob Wine): o app usa o fundo animado local.
+  if (document.documentElement.dataset.radioDesktopApp === '1') return false;
+  if (navigator.userAgent.includes('Electron')) return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
 
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
