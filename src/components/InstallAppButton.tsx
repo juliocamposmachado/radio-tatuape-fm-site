@@ -42,10 +42,11 @@ export default function InstallAppButton({ className = '' }: { className?: strin
           Instalar o app
         </button>
       )}
+      {/* Player Windows: só aparece no computador (no celular o EXE não roda). */}
       <a
         href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
         download
-        className="inline-flex items-center gap-2 rounded-full bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-yellow-300"
+        className="hidden items-center gap-2 rounded-full bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-yellow-300 lg:inline-flex"
         title="Player da Rádio Tatuapé FM para Windows: ícone na área de trabalho, abertura rápida e som com qualidade máxima"
       >
         <MonitorDown className="h-4 w-4" />

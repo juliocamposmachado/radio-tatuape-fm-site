@@ -1,6 +1,8 @@
-import { Play } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Play, Smartphone, X } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import Equalizer from './Equalizer';
 import HeroVideoBackground from './HeroVideoBackground';
 
@@ -12,6 +14,16 @@ interface HeroProps {
 export default function Hero({ onListenLive, recolhido }: HeroProps) {
   const { status, toggle } = usePlayer();
   const isPlaying = status === 'playing';
+  const { canInstall, installed, promptInstall } = useInstallPrompt();
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  function handleInstallApp() {
+    if (canInstall) {
+      void promptInstall();
+    } else {
+      setShowInstallHelp((v) => !v);
+    }
+  }
 
   function handlePrimary() {
     if (status === 'playing') {
@@ -83,14 +95,56 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
           </button>
+          {/* Player Windows: só no computador. No celular, baixar EXE só
+              gera erro — lá o botão certo é instalar o app (PWA). */}
           <a
             href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
             download
-            className="btn-rock-ghost w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300"
+            className="btn-rock-ghost hidden w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300 lg:inline-flex"
             title="Baixar o player da Rádio Tatuapé FM para Windows"
           >
             ⬇ Baixar o Player (Windows)
           </a>
+          <span className="relative block w-full lg:hidden">
+            {installed ? (
+              <span className="btn-rock-ghost w-full border-green-500/60 bg-green-700/80 text-lg font-bold text-white backdrop-blur-sm">
+                <Check className="h-5 w-5" /> App instalado
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                aria-expanded={showInstallHelp}
+                className="btn-rock-ghost w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300"
+              >
+                <Smartphone className="h-5 w-5" /> Instalar o app no celular
+              </button>
+            )}
+            {showInstallHelp && !installed && (
+              <span className="absolute left-1/2 top-full z-50 mt-2 block w-72 max-w-[85vw] -translate-x-1/2 rounded-2xl border border-white/15 bg-neutral-900 p-4 text-left text-sm leading-relaxed text-neutral-100 shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => setShowInstallHelp(false)}
+                  aria-label="Fechar instruções de instalação"
+                  className="absolute right-2 top-2 rounded-full p-1 text-neutral-400 transition hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                <strong className="block pr-6">Instalar a Rádio Tatuapé FM</strong>
+                <span className="mt-2 block">
+                  No <strong>Chrome</strong>: toque no menu <strong>⋮</strong> e escolha{' '}
+                  <strong>“Instalar app”</strong> ou <strong>“Adicionar à tela inicial”</strong>.
+                </span>
+                <span className="mt-2 block">
+                  No <strong>iPhone</strong>: toque em <strong>Compartilhar</strong> e depois em{' '}
+                  <strong>“Adicionar à Tela de Início”</strong>.
+                </span>
+                <span className="mt-2 block text-neutral-400">
+                  Depois de instalar, a rádio abre como aplicativo, com ícone próprio.
+                </span>
+              </span>
+            )}
+          </span>
           <button onClick={scrollToRequests} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
             Pedir Música
           </button>
