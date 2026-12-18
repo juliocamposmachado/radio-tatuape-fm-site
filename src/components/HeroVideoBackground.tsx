@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { VolumeX, Youtube } from 'lucide-react';
 import { useRadioStatus } from '@/hooks/useRadioStatus';
 import { useSyncClock } from '@/context/SyncClockContext';
 import { identifyTrack } from '@/utils/songTitle';
@@ -551,17 +550,9 @@ export default function HeroVideoBackground() {
         )}
       </div>
 
-      {isPlaying && (artist || title) && (
-        <div className="pointer-events-none absolute bottom-24 left-4 z-10 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-white/15 bg-rock-black/55 px-3 py-1.5 text-white/85 backdrop-blur-sm sm:bottom-8 sm:left-8">
-          <Youtube className="h-3.5 w-3.5 shrink-0 text-rock-red-bright" />
-          <span className="truncate font-condensed text-xs uppercase tracking-wider">
-            {artist}
-            {artist && title ? ' — ' : ''}
-            {title}
-          </span>
-          <VolumeX className="h-3.5 w-3.5 shrink-0 text-white/60" />
-        </div>
-      )}
+      {/* Sem plaquinha com o nome da faixa: a barra fixa do player já
+          mostra "AO VIVO artista — título". Repetir aqui é redundante
+          (Julio, 2026-12-18). */}
     </>
   );
 }

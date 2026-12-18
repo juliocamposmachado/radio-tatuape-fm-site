@@ -344,27 +344,51 @@ export async function findYouTubeVideo(
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   if (!supabaseUrl) return [];
 
-  const params = new URLSearchParams({ artist: cleanArtist, title: cleanTitle });
-  if (version) params.set('version', version);
-
   const headers: Record<string, string> = {};
   if (SUPABASE_ANON_KEY) headers.apikey = SUPABASE_ANON_KEY;
 
-  const promise = fetch(`${supabaseUrl}/functions/v1/youtube-search?${params}`, { headers })
-    .then(async (response) => {
-      const data: SearchResult = await response
-        .json()
-        .catch(() => ({ videoIds: [], error: 'parse error', errorType: 'PARSER_ERROR' }));
+  const searchOnce = async (a: string, t: string): Promise<string[]> => {
+    const params = new URLSearchParams({ artist: a, title: t });
+    if (version) params.set('version', version);
+    const response = await fetch(`${supabaseUrl}/functions/v1/youtube-search?${params}`, { headers });
+    const data: SearchResult = await response
+      .json()
+      .catch(() => ({ videoIds: [], error: 'parse error', errorType: 'PARSER_ERROR' }));
+    if (data.error) {
+      console.error('[YOUTUBE SEARCH]', data.errorType || 'ERROR', data.error);
+    }
+    return (data.videoIds || []).filter(isValidVideoId);
+  };
 
-      if (data.error) {
-        console.error('[YOUTUBE SEARCH]', data.errorType || 'ERROR', data.error);
+  const promise = (async () => {
+    let ids = await searchOnce(cleanArtist, cleanTitle);
+    let rankArtist = cleanArtist;
+    let rankTitle = cleanTitle;
+    if (ids.length === 0) {
+      // Metadado sujo ("Boy Harsher / Nude Club" + "Boy Harsher - Fate")
+      // faz a busca voltar vazia: tenta de novo com artista simplificado
+      // e título sem o artista repetido na frente.
+      const simpleArtist = cleanArtist.split('/')[0].trim();
+      let simpleTitle = cleanTitle;
+      for (const prefix of [cleanArtist, simpleArtist]) {
+        const p = `${prefix} - `;
+        if (prefix && simpleTitle.toLowerCase().startsWith(p.toLowerCase())) {
+          simpleTitle = simpleTitle.slice(p.length).trim();
+          break;
+        }
       }
-
-      const ids = (data.videoIds || []).filter(isValidVideoId);
-      const ranked = ids.length > 0 ? await rerankCandidates(ids, cleanArtist, cleanTitle, version) : ids;
-      if (ranked.length > 0) videoCache.set(cacheKey, ranked);
-      return ranked;
-    })
+      if (simpleArtist !== cleanArtist || simpleTitle !== cleanTitle) {
+        ids = await searchOnce(simpleArtist, simpleTitle);
+        if (ids.length > 0) {
+          rankArtist = simpleArtist;
+          rankTitle = simpleTitle;
+        }
+      }
+    }
+    const ranked = ids.length > 0 ? await rerankCandidates(ids, rankArtist, rankTitle, version) : ids;
+    if (ranked.length > 0) videoCache.set(cacheKey, ranked);
+    return ranked;
+  })()
     .catch((error) => {
       console.error('[YOUTUBE SEARCH] network error', error);
       return [] as string[];

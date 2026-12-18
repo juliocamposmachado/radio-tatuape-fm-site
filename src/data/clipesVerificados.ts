@@ -16,4 +16,14 @@ export const CLIPES_VERIFICADOS: Record<string, string> = {
   // é o clipe da estrada vermelha que tocou no fundo do site.
   'night crawl|lost highway': 'UnOYse5DYg4',
   'nightcrawl|lost highway': 'UnOYse5DYg4',
+  // Os Paralamas Do Sucesso — Caleidoscópio (ParalamasVEVO), conferido
+  // em 2026-12-18: sem video_id no catálogo, a busca + régua de duração
+  // pulava o clipe oficial (263s × 211s da faixa) e caía na versão em
+  // espanhol de fã. O mapa garante o oficial PT.
+  'os paralamas do sucesso|caleidoscopio': '4oisNXao2qA',
+  // Boy Harsher — Fate (Official Video), canal Boy Harsher / Nude Club,
+  // conferido em 2026-12-18: o catálogo já traz o video_id exato, mas
+  // o mapa cobre a faixa se o catálogo perder a identidade.
+  'boy harsher nude club|boy harsher fate': 'hbbbark8k7w',
+  'boy harsher|fate': 'hbbbark8k7w',
 };
