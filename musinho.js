@@ -46,6 +46,8 @@
     "O rock não morreu, ele mora aqui! 🤘",
     "Rádio Tatuapé FM, criada por Julio Cesar Campos Machado"
   ];
+  var oldWrap = document.getElementById("musinho-wrap");
+  if (oldWrap) oldWrap.remove();
   var wrap = document.createElement("div"); wrap.id = "musinho-wrap";
   wrap.innerHTML =
     '<div id="musinho-tip">' + tips[0] + '</div>' +
@@ -57,7 +59,12 @@
   document.body.appendChild(wrap);
 
   var tip = wrap.querySelector("#musinho-tip"), ti = 0;
-  setInterval(function () { ti = (ti + 1) % tips.length; tip.textContent = tips[ti]; }, 6000);
+  tip.style.transition = "opacity .25s ease";
+  setInterval(function () {
+    ti = (ti + 1) % tips.length;
+    tip.style.opacity = "0";
+    setTimeout(function () { tip.textContent = tips[ti]; tip.style.opacity = "1"; }, 260);
+  }, 6000);
 
   var mus = wrap.querySelector("#musinho"), img = wrap.querySelector("#musinho-img"), panel = wrap.querySelector("#musinho-panel");
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
