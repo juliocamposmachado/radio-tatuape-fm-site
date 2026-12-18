@@ -1,4 +1,4 @@
-import { Play, Pause, Volume2, VolumeX, RotateCw, Music } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { useViewportTier, useMinWidth } from '@/hooks/useViewportTier';
@@ -22,7 +22,7 @@ interface MiniPlayerProps {
  * muda; a caixa nunca muda.
  */
 export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
-  const { status, volume, muted, toggle, toggleMute, setVolume, retry } = usePlayer();
+  const { status, volume, muted, toggle, toggleMute, setVolume, retry, openSetup } = usePlayer();
   const { metadata } = useRadioStatus();
   const isPlaying = status === 'playing';
   const isConnecting = status === 'connecting';
@@ -129,6 +129,19 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
             />
           </div>
         )}
+
+        {/* Ajustar som: botão fixo 44×44 (mesma caixa do play).
+            Abre a configuração de som em overlay — a barra não
+            muda de tamanho nem se move. */}
+        <button
+          onClick={() => openSetup('device')}
+          aria-label="Ajustar som"
+          title="Ajustar som"
+          data-testid="ajustar-som-mini"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-red hover:text-rock-red"
+        >
+          <SlidersHorizontal className="h-5 w-5" />
+        </button>
 
         {/* Play/Pause/Reconectar: UM botão só, sempre 44×44.
             Offline troca o ícone e a ação, nunca o tamanho. */}

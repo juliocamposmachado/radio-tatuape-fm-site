@@ -21,3 +21,6 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Evidências de teste da configuração de som (fora do site publicado)
+testes-primeira-visita/

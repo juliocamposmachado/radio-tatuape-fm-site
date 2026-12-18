@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MoonStar, Play, Pause, Volume2, VolumeX, Volume1, RotateCw, Radio, Music2, Users, Gauge } from 'lucide-react';
+import { MoonStar, Play, Pause, Volume2, VolumeX, Volume1, RotateCw, Radio, Music2, Users, Gauge, SlidersHorizontal } from 'lucide-react';
 import { usePlayer, type PlayerStatus } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { RADIO } from '@/data/site';
@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
 };
 
 export default function RadioPlayer() {
-  const { status, volume, muted, toggle, setVolume, toggleMute, retry } = usePlayer();
+  const { status, volume, muted, toggle, setVolume, toggleMute, retry, openSetup } = usePlayer();
   const { metadata, albumArt, loading } = useRadioStatus();
   // Antes da primeira resposta do status, nada de OFFLINE: é
   // "Conectando…". OFFLINE só com resposta real de transmissão fora.
@@ -270,6 +270,15 @@ export default function RadioPlayer() {
             {muted ? 'M' : `${Math.round(volume * 100)}`}
           </span>
         </div>
+
+        <button
+          onClick={() => openSetup('device')}
+          data-testid="ajustar-som-player"
+          className="btn-rock-ghost flex items-center gap-2 px-5 py-2 text-sm"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          Ajustar som
+        </button>
 
         {/* Timer para dormir */}
         <div className="flex flex-col items-center gap-2">

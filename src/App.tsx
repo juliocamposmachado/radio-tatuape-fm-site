@@ -25,6 +25,7 @@ import SocialLinks from '@/components/SocialLinks';
 import Footer from '@/components/Footer';
 import MiniPlayer from '@/components/MiniPlayer';
 import PlayerModal from '@/components/PlayerModal';
+import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
 import ArtistPage from '@/components/ArtistPage'; import { ListenStrip, NewsSection, PromoSection, TeamSection, GallerySection } from '@/components/EditorialSections';
 
@@ -140,6 +141,10 @@ export default function App() {
             <Route path="/aovivo" element={<LivePage />} />            <Route path="*" element={<HomePage />} />
           </Routes>
           </div>
+          {/* Configuração de som: boas-vindas na primeira visita +
+              reconfiguração pelo botão "Ajustar som" (overlay,
+              nunca empurra a barra fixa do player). */}
+          <AudioSetup />
         </SyncClockProvider>
       </PlayerProvider>
     </BrowserRouter>
