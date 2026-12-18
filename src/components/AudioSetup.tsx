@@ -215,12 +215,12 @@ export default function AudioSetup() {
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex min-h-full items-end justify-center p-4 pb-24 sm:items-center sm:pb-4">
-        <div className="w-full max-w-md animate-fadeUp overflow-hidden rounded-3xl border border-rock-red/30 bg-gradient-to-b from-rock-steel via-rock-graphite to-rock-black shadow-[0_0_60px_rgba(225,6,0,0.25),0_20px_50px_rgba(0,0,0,0.8)]">
+      <div className="relative z-10 flex min-h-full items-center justify-center p-3 sm:p-4">
+        <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md animate-fadeUp overflow-y-auto rounded-3xl border border-rock-red/30 bg-gradient-to-b from-rock-steel via-rock-graphite to-rock-black shadow-[0_0_60px_rgba(225,6,0,0.25),0_20px_50px_rgba(0,0,0,0.8)] sm:max-h-[calc(100dvh-2rem)]">
           {/* Faixa superior anos 80 */}
           <div className="h-1.5 bg-gradient-to-r from-rock-red via-rock-ember to-rock-gold" />
 
-          <div className="relative p-6 sm:p-8">
+          <div className="relative p-5 sm:p-6">
             <button
               onClick={handleClose}
               aria-label="Fechar configuração de som"
@@ -238,7 +238,7 @@ export default function AudioSetup() {
                 <img
                   src={import.meta.env.BASE_URL + 'logo_site_radio_tatuape_fm_.png'}
                   alt="Logo da Rádio Tatuapé FM"
-                  className="mx-auto h-20 w-20 rounded-full border-2 border-rock-red/50 object-contain shadow-glow"
+                  className="mx-auto h-14 w-14 rounded-full border-2 border-rock-red/50 object-contain shadow-glow sm:h-20 sm:w-20"
                 />
                 <h2 className="mt-4 font-display text-3xl tracking-wide text-white sm:text-4xl">
                   Bem-vindo à Rádio Tatuapé FM!
