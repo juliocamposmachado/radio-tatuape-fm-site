@@ -1,8 +1,8 @@
-version: 1.1.12
+version: 1.1.13
 files:
   - url: RadioTatuapeFM-Instalador.exe
-    sha512: Fl7alicHG8PXfIKt7EPXPgfa/X2IF36vuPvHTma67AsmE8+0IAcLQH8wfZqQgRdNUr8rjf95DxXNpn9OvFPfZQ==
-    size: 80260404
+    sha512: aI5CxspE1fgWLXHGQvP3sMPhBDCDdB/BKBAxiMrdYXlRQ6UkrqDDuRXirVJ9IUh6bmJ8gm94aRBXuy32zqFu8A==
+    size: 82553865
 path: RadioTatuapeFM-Instalador.exe
-sha512: Fl7alicHG8PXfIKt7EPXPgfa/X2IF36vuPvHTma67AsmE8+0IAcLQH8wfZqQgRdNUr8rjf95DxXNpn9OvFPfZQ==
-releaseDate: '2026-12-18T06:25:00.000Z'
+sha512: aI5CxspE1fgWLXHGQvP3sMPhBDCDdB/BKBAxiMrdYXlRQ6UkrqDDuRXirVJ9IUh6bmJ8gm94aRBXuy32zqFu8A==
+releaseDate: '2026-12-18T06:35:00.000Z'
