@@ -1,4 +1,5 @@
-import { Play } from 'lucide-react';
+import { useState } from 'react';
+import { Eye, EyeOff, Play } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 import Equalizer from './Equalizer';
@@ -11,6 +12,7 @@ interface HeroProps {
 export default function Hero({ onListenLive }: HeroProps) {
   const { status, toggle } = usePlayer();
   const isPlaying = status === 'playing';
+  const [recolhido, setRecolhido] = useState(false);
 
   function handlePrimary() {
     if (status === 'playing') {
@@ -29,9 +31,15 @@ export default function Hero({ onListenLive }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className="hero-section relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] bg-cover bg-center pb-36 pt-24 sm:pt-28" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }}>
+    <section id="inicio" className={`hero-section relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] pb-36 pt-24 sm:pt-28 ${recolhido ? 'hero-recolhido' : ''}`}>
+      {/* Fundo animado: a arte do logo respira devagar (zoom/pan sutil) */}
+      <div className="hero-bg-anim pointer-events-none" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }} />
+
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />
+
+      {/* Brilho suave varrendo o fundo de tempos em tempos */}
+      <div className="hero-shine pointer-events-none z-[2]" />
 
       {/* Background wave animation */}
       <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center opacity-15">
@@ -44,15 +52,28 @@ export default function Hero({ onListenLive }: HeroProps) {
         ))}
       </div>
 
-      {/* Véu escuro sobre o vídeo: mantém título, texto e botões legíveis */}
-      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-rock-black/70 via-rock-black/25 to-rock-black/85" />
-      <div className="pointer-events-none absolute inset-0 z-[2] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.38),transparent_68%)]" />
+      {/* Véu escuro sobre o vídeo: mantém título, texto e botões legíveis.
+          Com o texto recolhido, o véu clareia para o fundo/clipe aparecer. */}
+      <div className="hero-veil pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-rock-black/70 via-rock-black/25 to-rock-black/85" />
+      <div className="hero-veil pointer-events-none absolute inset-0 z-[2] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.38),transparent_68%)]" />
       <div className="texture-noise pointer-events-none absolute inset-0 z-[2] opacity-[0.05]" />
 
       {/* Glow */}
-      <div className="pointer-events-none absolute left-1/2 top-1/3 z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
+      <div className="hero-veil pointer-events-none absolute left-1/2 top-1/3 z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
 
-      <div className="container-rock relative z-10 flex flex-col items-center text-center">
+      {/* Recolher/mostrar o texto do hero (desktop): ver o fundo sem texto por cima.
+          A barra fixa do player nunca some. */}
+      <button
+        type="button"
+        onClick={() => setRecolhido((v) => !v)}
+        aria-pressed={recolhido}
+        className="absolute right-4 top-24 z-20 hidden items-center gap-2 rounded-full border border-white/25 bg-black/45 px-4 py-2 font-condensed text-sm uppercase tracking-wider text-white backdrop-blur-sm transition hover:border-rock-red hover:text-rock-red lg:inline-flex"
+      >
+        {recolhido ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+        {recolhido ? 'Mostrar texto' : 'Recolher texto'}
+      </button>
+
+      <div className="hero-content container-rock relative z-10 flex flex-col items-center text-center">
         <p className="section-eyebrow animate-fadeUp">São Paulo • Brasil</p>
 
         <h1 className="hero-title title-glow mt-4 font-display text-6xl leading-none tracking-wide text-white animate-fadeUp sm:text-7xl md:text-8xl lg:text-9xl">
