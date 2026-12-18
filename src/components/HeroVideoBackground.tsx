@@ -141,6 +141,21 @@ export default function HeroVideoBackground() {
     }
   }, []);
 
+  // Tentativas de recarregar o mesmo clipe antes de desistir da fila.
+  // No celular, loadVideoById com seek pode passar de 7s até o PLAYING;
+  // desistir na primeira demora deixava o hero só no logo a faixa toda
+  // (Julio, 2026-12-18: "entra logo mas aí não entra o clipe").
+  const loadRetriesRef = useRef(0);
+  // Muda a cada retry para o efeito de troca rodar de novo mesmo
+  // quando o videoId recarregado é o mesmo.
+  const [reloadNonce, setReloadNonce] = useState(0);
+  // O vigia abaixo incrementa isto para refazer a busca da faixa
+  // quando o clipe não entrou (fila vazia ou falha declarada).
+  const [searchRetry, setSearchRetry] = useState(0);
+  // Quando todos os candidatos caem no portão de duração, a régua pode
+  // estar errada (catálogo casou outra faixa): uma passada sem portão.
+  const durationGateOffRef = useRef(false);
+
   const tryNextVideo = useCallback(() => {
     const next = indexRef.current + 1;
     if (next < queueRef.current.length) {
@@ -148,20 +163,45 @@ export default function HeroVideoBackground() {
       setIndex(next);
       setIsPlaying(false);
       playingRef.current = false;
-    } else {
-      setFailed(true);
+      return;
+    }
+    // Fila esgotada: recarrega o candidato atual algumas vezes antes
+    // de declarar falha — demora de rede não é clipe errado.
+    if (loadRetriesRef.current < 2 && queueRef.current.length > 0) {
+      loadRetriesRef.current += 1;
+      loadedVideoRef.current = null;
+      indexRef.current = 0;
+      setIndex(0);
       setIsPlaying(false);
       playingRef.current = false;
-      try {
-        playerRef.current?.pauseVideo();
-      } catch {
-        // O fallback visual já cobre a falha do embed.
-      }
+      setFailed(false);
+      setReloadNonce((n) => n + 1);
+      return;
+    }
+    if (!durationGateOffRef.current && queueRef.current.length > 0) {
+      durationGateOffRef.current = true;
+      loadRetriesRef.current = 0;
+      loadedVideoRef.current = null;
+      indexRef.current = 0;
+      setIndex(0);
+      setIsPlaying(false);
+      playingRef.current = false;
+      setFailed(false);
+      setReloadNonce((n) => n + 1);
+      return;
+    }
+    setFailed(true);
+    setIsPlaying(false);
+    playingRef.current = false;
+    try {
+      playerRef.current?.pauseVideo();
+    } catch {
+      // O fallback visual já cobre a falha do embed.
     }
   }, []);
 
   const armLoadTimeout = useCallback(
-    (videoId: string, delay = 7000) => {
+    (videoId: string, delay = 12000) => {
       clearLoadTimeout();
       loadTimeoutRef.current = window.setTimeout(() => {
         if (
@@ -273,6 +313,9 @@ export default function HeroVideoBackground() {
 
     expectedDurationRef.current = 0;
     exactClipRef.current = false;
+    loadRetriesRef.current = 0;
+    durationGateOffRef.current = false;
+    loadedVideoRef.current = null;
     getTrackInfo(artist, title).then((info) => {
       if (token === searchTokenRef.current) expectedDurationRef.current = info.duration;
     });
@@ -300,7 +343,7 @@ export default function HeroVideoBackground() {
         setFailed(limitedIds.length === 0);
       });
     });
-  }, [allowed, trackKey, artist, title, version]);
+  }, [allowed, trackKey, artist, title, version, searchRetry]);
 
   // Bumper entre as músicas: na troca de faixa, o logo preto com fade
   // cobre a transição por 5s enquanto o clipe novo carrega por baixo
@@ -386,6 +429,7 @@ export default function HeroVideoBackground() {
             const duration = event.target.getDuration?.() || 0;
             if (
               !exactClipRef.current &&
+              !durationGateOffRef.current &&
               !isDurationCompatible(
                 duration,
                 expectedDurationRef.current,
@@ -415,7 +459,7 @@ export default function HeroVideoBackground() {
             // Alguns embeds bloqueados não disparam erro: ficam parados em
             // CUED/UNSTARTED. Damos uma chance curta e partimos ao próximo.
             event.target.playVideo();
-            armLoadTimeout(loadedVideoRef.current, 4500);
+            armLoadTimeout(loadedVideoRef.current, 8000);
           }
         },
         onError: (event) => {
@@ -447,14 +491,20 @@ export default function HeroVideoBackground() {
     playingRef.current = false;
     player.mute();
 
-    const startSeconds = Math.max(0, Math.floor(getTrackElapsedTime() + clock.videoOffset));
+    // Seek além do fim do clipe trava alguns embeds em ENDED/CUED:
+    // com a duração da faixa conhecida, o início gira dentro dela.
+    let startSeconds = Math.max(0, Math.floor(getTrackElapsedTime() + clock.videoOffset));
+    const trackDuration = expectedDurationRef.current;
+    if (trackDuration > 0 && startSeconds >= trackDuration) {
+      startSeconds = startSeconds % trackDuration;
+    }
     if (shouldPlayRef.current) {
       player.loadVideoById({ videoId: activeVideoId, startSeconds, suggestedQuality: 'small' });
       armLoadTimeout(activeVideoId);
     } else {
       player.cueVideoById({ videoId: activeVideoId, startSeconds, suggestedQuality: 'small' });
     }
-  }, [activeVideoId, playerReady, shouldPlay, getTrackElapsedTime, clock.videoOffset, armLoadTimeout]);
+  }, [activeVideoId, playerReady, shouldPlay, reloadNonce, getTrackElapsedTime, clock.videoOffset, armLoadTimeout]);
 
   // Pausa fora da tela/aba oculta e retoma quando o hero volta a ser visível.
   useEffect(() => {
@@ -470,6 +520,40 @@ export default function HeroVideoBackground() {
       clearLoadTimeout();
     }
   }, [shouldPlay, playerReady, activeVideoId, armLoadTimeout, clearLoadTimeout]);
+
+  // Vigia do clipe: se a faixa está no ar, o hero visível e nenhum
+  // clipe tocando, recupera sozinho — refaz a busca quando a fila
+  // está vazia/falhou, ou manda tocar de novo quando há candidato.
+  // Sem isto, uma demora de rede na troca de faixa deixava o hero
+  // só no logo até a próxima música (Julio, 2026-12-18).
+  useEffect(() => {
+    if (!allowed || !trackKey || !documentVisible || !heroVisible) return;
+    const id = window.setInterval(() => {
+      if (playingRef.current) return;
+      if (queueRef.current.length === 0) {
+        setSearchRetry((n) => n + 1);
+        return;
+      }
+      if (failed) {
+        loadRetriesRef.current = 0;
+        loadedVideoRef.current = null;
+        setFailed(false);
+        setReloadNonce((n) => n + 1);
+        return;
+      }
+      const player = playerRef.current;
+      if (player && playerReady && loadedVideoRef.current) {
+        try {
+          player.mute();
+          player.playVideo();
+        } catch {
+          // O próximo ciclo do vigia tenta de novo.
+        }
+        armLoadTimeout(loadedVideoRef.current);
+      }
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [allowed, trackKey, documentVisible, heroVisible, failed, playerReady, armLoadTimeout]);
 
   useEffect(() => {
     return () => {
@@ -514,10 +598,16 @@ export default function HeroVideoBackground() {
           <video
             ref={loopVideoRef}
             src={`${import.meta.env.BASE_URL}videos/loop-sem-clipe.mp4`}
+            poster={`${import.meta.env.BASE_URL}videos/bumper-poster.jpg`}
             muted
             loop
             playsInline
             preload="auto"
+            onCanPlay={(event) => {
+              if (documentVisible && heroVisible) {
+                void event.currentTarget.play().catch(() => undefined);
+              }
+            }}
             className="absolute inset-0 h-full w-full object-cover"
           />
         )}
@@ -537,9 +627,17 @@ export default function HeroVideoBackground() {
           <video
             ref={bumperVideoRef}
             src={`${import.meta.env.BASE_URL}videos/bumper-entre-musicas.mp4`}
+            poster={`${import.meta.env.BASE_URL}videos/bumper-poster.jpg`}
             muted
             playsInline
             preload="auto"
+            onCanPlay={(event) => {
+              // Se o play inicial foi recusado (autoplay), tenta de novo
+              // quando o vídeo estiver pronto e o bumper ainda ativo.
+              if (bumperActive && event.currentTarget.paused) {
+                void event.currentTarget.play().catch(() => undefined);
+              }
+            }}
             onEnded={() => setBumperActive(false)}
             className="absolute inset-0 h-full w-full object-cover"
             style={{
