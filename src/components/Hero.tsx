@@ -99,17 +99,9 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
           </button>
-          {/* Player Windows: só no computador. No celular, baixar EXE só
-              gera erro — lá o botão certo é instalar o app (PWA). */}
-          <a
-            href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
-            download
-            className="btn-rock-ghost hidden w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300 lg:inline-flex"
-            title="Baixar o player da Rádio Tatuapé FM para Windows"
-          >
-            ⬇ Baixar o Player (Windows)
-          </a>
-          <span className="relative block w-full lg:hidden">
+          {/* Um site só para todos os aparelhos: o app é o site instalado
+              (PWA) — Windows, Linux, Android e iPhone, sem EXE. */}
+          <span className="relative block w-full">
             {installed ? (
               <span className="btn-rock-ghost w-full border-green-500/60 bg-green-700/80 text-lg font-bold text-white backdrop-blur-sm">
                 <Check className="h-5 w-5" /> App instalado
@@ -121,7 +113,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
                 aria-expanded={showInstallHelp}
                 className="btn-rock-ghost w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300"
               >
-                <Smartphone className="h-5 w-5" /> Instalar o app no celular
+                <Smartphone className="h-5 w-5" /> Instalar o app
               </button>
             )}
             {showInstallHelp && !installed && (
@@ -136,8 +128,9 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
                 </button>
                 <strong className="block pr-6">Instalar a Rádio Tatuapé FM</strong>
                 <span className="mt-2 block">
-                  No <strong>Chrome</strong>: toque no menu <strong>⋮</strong> e escolha{' '}
-                  <strong>“Instalar app”</strong> ou <strong>“Adicionar à tela inicial”</strong>.
+                  No <strong>Chrome ou Edge</strong> (computador e celular): menu{' '}
+                  <strong>⋮</strong> ou ícone de instalar na barra de endereço →{' '}
+                  <strong>“Instalar Rádio Tatuapé FM”</strong>.
                 </span>
                 <span className="mt-2 block">
                   No <strong>iPhone</strong>: toque em <strong>Compartilhar</strong> e depois em{' '}

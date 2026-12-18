@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { Check, Download, MonitorDown, X } from 'lucide-react';
+import { Check, Download, X } from 'lucide-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 
 /**
- * Botões de instalação:
- * - "Instalar o app" (PWA) — SEMPRE visível: quando o navegador oferece
- *   a instalação, abre o convite dele; quando não oferece, mostra o
- *   caminho manual (menu do navegador / Compartilhar no iPhone); se o
- *   app já está instalado, mostra "App instalado".
- * - "Instalar o player" (Windows) — baixa o instalador EXE do player
- *   desktop: ícone na área de trabalho, assets pesados locais e
- *   atualização leve ao abrir.
+ * Botão de instalação (PWA) — SEMPRE visível, em qualquer aparelho:
+ * quando o navegador oferece a instalação, abre o convite dele; quando
+ * não oferece, mostra o caminho manual (menu do navegador /
+ * Compartilhar no iPhone); se o app já está instalado, mostra
+ * "App instalado". Um site só, perfeito em todos os dispositivos —
+ * o player desktop (EXE) foi aposentado em 2026-12-18.
  */
 export default function InstallAppButton({ className = '' }: { className?: string }) {
   const { canInstall, installed, promptInstall } = useInstallPrompt();
@@ -42,16 +40,6 @@ export default function InstallAppButton({ className = '' }: { className?: strin
           Instalar o app
         </button>
       )}
-      {/* Player Windows: só aparece no computador (no celular o EXE não roda). */}
-      <a
-        href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
-        download
-        className="hidden items-center gap-2 rounded-full bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-yellow-300 lg:inline-flex"
-        title="Player da Rádio Tatuapé FM para Windows: ícone na área de trabalho, abertura rápida e som com qualidade máxima"
-      >
-        <MonitorDown className="h-4 w-4" />
-        Instalar o player
-      </a>
       {showHelp && !installed && (
         <span className="absolute left-0 top-full z-50 mt-2 block w-72 max-w-[85vw] rounded-2xl border border-white/15 bg-neutral-900 p-4 text-left text-sm leading-relaxed text-neutral-100 shadow-2xl">
           <button

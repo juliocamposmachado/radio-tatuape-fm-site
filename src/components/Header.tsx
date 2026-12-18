@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, Play, Radio, MonitorDown } from 'lucide-react';
+import { Menu, X, Play, Radio } from 'lucide-react';
 import InstallAppButton from '@/components/InstallAppButton';
 import { Link, useNavigate } from 'react-router-dom';import { NAV_LINKS, RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
@@ -64,15 +64,9 @@ export default function Header({ onListenLive }: HeaderProps) {
 
         {/* Listen live + hamburger */}
         <div className="flex items-center gap-2">
-          <a
-            href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
-            download
-            className="hidden h-10 items-center gap-2 rounded-full bg-yellow-400 px-4 text-sm font-bold text-black transition hover:bg-yellow-300 sm:inline-flex"
-            title="Baixar o player da Rádio Tatuapé FM para Windows"
-          >
-            <MonitorDown className="h-4 w-4" />
-            Baixar o Player
-          </a>
+          <span className="hidden sm:inline-flex">
+            <InstallAppButton />
+          </span>
           <button
             onClick={onListenLive}
             className="btn-rock-primary hidden h-10 px-5 py-0 text-sm sm:inline-flex"
