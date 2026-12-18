@@ -43,7 +43,9 @@ export default function AnimatedLogo() {
   }, [getBandEnergy]);
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center" aria-hidden="true">
+    // z-0: fica ATRÁS do clipe (z-[1]). Quando o clipe toca, ele cobre
+    // o logo; entre as músicas (sem clipe), o logo animado aparece.
+    <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center" aria-hidden="true">
       <div className="relative" style={{ width: 'min(78vmin, 640px)', height: 'min(78vmin, 640px)' }}>
         {/* Brilho quente atrás do disco, pulsa com os graves */}
         <div
@@ -71,7 +73,7 @@ export default function AnimatedLogo() {
         {/* Disco do logo original */}
         <div ref={discRef} className="absolute inset-0 will-change-transform">
           <img
-            src="/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png"
+            src="/radio-tatuape-fm-site/logo-original-disco.png"
             alt=""
             className="h-full w-full rounded-full object-cover opacity-90"
             draggable={false}

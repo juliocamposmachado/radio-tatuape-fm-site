@@ -308,6 +308,13 @@ export default function HeroVideoBackground() {
         },
         onStateChange: (event) => {
           if (event.data === window.YT.PlayerState.PLAYING) {
+            // Candidato com duração absurda (preview de segundos ou
+            // compilação de horas) não é o clipe da faixa: pula.
+            const duration = event.target.getDuration?.() || 0;
+            if (duration > 0 && (duration < 45 || duration > 780)) {
+              tryNextVideo();
+              return;
+            }
             playingRef.current = true;
             setIsPlaying(true);
             clearLoadTimeout();
@@ -419,7 +426,7 @@ export default function HeroVideoBackground() {
         aria-hidden="true"
         data-hero-video-id={activeVideoId || ''}
         data-hero-video-playing={isPlaying ? 'true' : 'false'}
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
       >
         <div
           className="hero-video-frame absolute left-1/2 top-1/2"
