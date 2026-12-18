@@ -68,16 +68,10 @@ export default function Hero({ onListenLive }: HeroProps) {
           lendárias aos B-Sides que você quase nunca ouve.
         </p>
 
-        <div className="hero-buttons mx-auto mt-10 flex w-full max-w-xs flex-col items-center gap-3 sm:max-w-sm">
+        <div className="hero-buttons mx-auto mt-6 flex w-full max-w-xs flex-col items-center gap-3 sm:max-w-sm">
           <button onClick={handlePrimary} className="btn-rock-primary w-full text-lg">
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
-          </button>
-          <button onClick={scrollToRequests} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
-            Pedir Música
-          </button>
-          <button onClick={scrollToRadio} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
-            Conheça a Rádio
           </button>
           <a
             href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
@@ -87,6 +81,12 @@ export default function Hero({ onListenLive }: HeroProps) {
           >
             ⬇ Baixar o Player (Windows)
           </a>
+          <button onClick={scrollToRequests} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
+            Pedir Música
+          </button>
+          <button onClick={scrollToRadio} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
+            Conheça a Rádio
+          </button>
         </div>
 
         <div className="hero-slogan mt-8 flex items-center gap-3 text-white/50">
