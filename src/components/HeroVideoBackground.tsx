@@ -3,7 +3,7 @@ import { VolumeX, Youtube } from 'lucide-react';
 import { useRadioStatus } from '@/hooks/useRadioStatus';
 import { useSyncClock } from '@/context/SyncClockContext';
 import { identifyTrack } from '@/utils/songTitle';
-import { findYouTubeVideo } from '@/utils/youtube';
+import { findYouTubeVideo, getTrackDuration, isDurationCompatible } from '@/utils/youtube';
 
 interface NetworkInformationLike extends EventTarget {
   saveData?: boolean;
@@ -101,6 +101,7 @@ export default function HeroVideoBackground() {
   const playingRef = useRef(false);
   const loadedVideoRef = useRef<string | null>(null);
   const searchTokenRef = useRef(0);
+  const expectedDurationRef = useRef(0);
   const loadTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -256,6 +257,11 @@ export default function HeroVideoBackground() {
     setIndex(0);
     indexRef.current = 0;
 
+    expectedDurationRef.current = 0;
+    getTrackDuration(artist, title).then((d) => {
+      if (token === searchTokenRef.current) expectedDurationRef.current = d;
+    });
+
     findYouTubeVideo(artist, title, version).then((ids) => {
       if (token !== searchTokenRef.current) return;
       const limitedIds = ids.slice(0, 12);
@@ -308,10 +314,11 @@ export default function HeroVideoBackground() {
         },
         onStateChange: (event) => {
           if (event.data === window.YT.PlayerState.PLAYING) {
-            // Candidato com duração absurda (preview de segundos ou
-            // compilação de horas) não é o clipe da faixa: pula.
+            // Candidato com duração incompatível com a faixa real
+            // (catálogo da Jukebox) não é o clipe dela: pula. Sem a
+            // duração da faixa, vale a sanidade 45–780s.
             const duration = event.target.getDuration?.() || 0;
-            if (duration > 0 && (duration < 45 || duration > 780)) {
+            if (!isDurationCompatible(duration, expectedDurationRef.current)) {
               tryNextVideo();
               return;
             }
