@@ -10,7 +10,7 @@
     "@keyframes mus-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}",
     ".mus-eye{animation:mus-blink 3.4s infinite;transform-origin:center}",
     "@keyframes mus-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}",
-    ".mus-arm{animation:mus-wave 1.2s ease-in-out infinite;transform-origin:78px 58px}",
+    ".mus-arm{animation:mus-wave 1.2s ease-in-out infinite;transform-origin:68px 88px}",
     "@keyframes mus-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-28deg)}}",
     "#mus-bubble{position:absolute;right:86px;bottom:96px;width:230px;background:#fff;color:#111;border:3px solid #111;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:4px 4px 0 #111}",
     "#mus-bubble:after{content:'';position:absolute;right:-14px;bottom:18px;border:7px solid transparent;border-left-color:#111}",
@@ -28,22 +28,28 @@
   ].join("");
   document.head.appendChild(css);
 
-  var svg = '<svg id="musinho" viewBox="0 0 100 125" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Musinho, atendente da radio">'
-    + '<path d="M38 118 V46 a12 12 0 0 1 24 0 V96 a7 7 0 0 1 -14 0 V52" fill="none" stroke="#e5e7eb" stroke-width="9" stroke-linecap="round"/>'
-    + '<path d="M38 118 V46 a12 12 0 0 1 24 0 V96 a7 7 0 0 1 -14 0 V52" fill="none" stroke="#9ca3af" stroke-width="3" stroke-linecap="round"/>'
-    + '<path d="M30 34 a20 16 0 0 1 40 0" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>'
-    + '<rect x="24" y="30" width="10" height="18" rx="4" fill="#facc15" stroke="#111" stroke-width="2"/>'
-    + '<rect x="66" y="30" width="10" height="18" rx="4" fill="#facc15" stroke="#111" stroke-width="2"/>'
-    + '<g class="mus-eye"><circle cx="44" cy="40" r="4.5" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="45" cy="41" r="2" fill="#111"/></g>'
-    + '<g class="mus-eye"><circle cx="57" cy="40" r="4.5" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="58" cy="41" r="2" fill="#111"/></g>'
-    + '<path d="M44 52 q6 6 13 0" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'
-    + '<path class="mus-arm" d="M74 62 q14 -4 16 -16" fill="none" stroke="#e5e7eb" stroke-width="6" stroke-linecap="round"/>'
-    + '<text x="50" y="122" text-anchor="middle" font-size="9" font-weight="800" fill="#facc15">MUSINHO</text></svg>';
+  var svg = '<svg id="musinho" viewBox="0 0 100 125" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Musinho, sobrinho do tio Julio, atendente da radio">'
+    + '<ellipse cx="50" cy="118" rx="24" ry="5" fill="rgba(0,0,0,.35)"/>'
+    + '<path d="M34 84 q16 10 32 0 l4 26 q-20 8 -40 0 z" fill="#111" stroke="#facc15" stroke-width="2.5"/>'
+    + '<text x="50" y="102" text-anchor="middle" font-size="10" font-weight="900" fill="#facc15">DJ</text>'
+    + '<path class="mus-arm" d="M68 88 q16 -6 18 -20" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/>'
+    + '<path d="M32 88 q-12 2 -14 12" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/>'
+    + '<circle cx="50" cy="52" r="30" fill="#fff7d6" stroke="#111" stroke-width="3"/>'
+    + '<path d="M22 46 a28 24 0 0 1 56 0" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>'
+    + '<rect x="15" y="42" width="11" height="20" rx="5" fill="#facc15" stroke="#111" stroke-width="2.2"/>'
+    + '<rect x="74" y="42" width="11" height="20" rx="5" fill="#facc15" stroke="#111" stroke-width="2.2"/>'
+    + '<path d="M78 62 q-2 10 -12 12" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="64" cy="74" r="3" fill="#111"/>'
+    + '<g class="mus-eye"><circle cx="40" cy="52" r="5" fill="#111"/><circle cx="41.6" cy="50.4" r="1.7" fill="#fff"/></g>'
+    + '<g class="mus-eye"><circle cx="60" cy="52" r="5" fill="#111"/><circle cx="61.6" cy="50.4" r="1.7" fill="#fff"/></g>'
+    + '<circle cx="32" cy="62" r="4" fill="#fda4af" opacity=".8"/><circle cx="68" cy="62" r="4" fill="#fda4af" opacity=".8"/>'
+    + '<path d="M42 64 q8 7 16 0" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>'
+    + '<path d="M44 26 q6 -8 12 0" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>'
+    + '<text x="50" y="124" text-anchor="middle" font-size="9.5" font-weight="900" fill="#facc15">MUSINHO</text></svg>';
 
   var wrap = document.createElement("div");
   wrap.id = "musinho-wrap";
-  wrap.innerHTML = '<div id="mus-bubble">Oi! Eu sou o <b>Musinho</b> 📎🎧<br>DJ aprendiz da rádio. Clica em mim pra conversar!</div>'
-    + '<div id="mus-chat"><div id="mus-head">📎 Musinho — atendente da rádio</div><div id="mus-msgs"></div>'
+  wrap.innerHTML = '<div id="mus-bubble">Oi! Eu sou o <b>Musinho</b> 🎧<br>DJ aprendiz da rádio. Clica em mim pra conversar!</div>'
+    + '<div id="mus-chat"><div id="mus-head">🎧 Musinho — atendente da rádio</div><div id="mus-msgs"></div>'
     + '<div id="mus-row"><input id="mus-in" placeholder="Pergunta pra mim..." maxlength="300"><button id="mus-send">Enviar</button></div></div>'
     + svg;
   document.body.appendChild(wrap);
@@ -59,7 +65,7 @@
     "Quer pedir uma música? É na Jukebox! 🎸",
     "Rock Clássico às 14h, hein! 🤘",
     "O rock não morreu, ele mora aqui! 📻",
-    "Clica em mim que eu te ajudo! 📎"
+    "Clica em mim que eu te ajudo! 🎧"
   ];
   var bubble = document.getElementById("mus-bubble"), di = 0;
   setInterval(function () {
@@ -84,7 +90,7 @@
     chat.style.display = open ? "none" : "block";
     bubble.style.display = open ? "block" : "none";
     if (!open && !msgs.children.length) {
-      add("Oi! Sou o Musinho 📎🎧 DJ aprendiz da Rádio Tatuapé FM, criada pelo tio Julio! Pergunta aí: programação, Jukebox, o que quiser!", "mus-bot");
+      add("Oi! Sou o Musinho 🎧 DJ aprendiz da Rádio Tatuapé FM, criada pelo tio Julio! Pergunta aí: programação, Jukebox, o que quiser!", "mus-bot");
     }
     if (!open) document.getElementById("mus-in").focus();
   });
