@@ -155,3 +155,52 @@
 audio {
   display: none;
 }
+
+/* Hero em telas baixas (notebook 1366×768): compacta só os espaçamentos
+   verticais para os 4 botões (Ouvir, Pedir, Conheça, Baixar o Player)
+   caberem visíveis acima da barra fixa do player (72px), sem rolagem.
+   Cores, textos, ordem e href dos botões não mudam. */
+@media (max-height: 860px) {
+  section.hero-section {
+    padding-top: 5rem;
+    padding-bottom: 6rem;
+  }
+  .hero-section .hero-title {
+    margin-top: 0.5rem;
+    font-size: clamp(3rem, 9vh, 5.25rem);
+  }
+  .hero-section .hero-subtitle {
+    margin-top: 0.5rem;
+  }
+  .hero-section .hero-desc {
+    margin-top: 0.75rem;
+  }
+  .hero-section .hero-buttons {
+    margin-top: 1.25rem;
+    gap: 0.625rem;
+  }
+  .hero-section .hero-buttons > * {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+  }
+  .hero-section .hero-slogan {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-height: 640px) {
+  section.hero-section {
+    padding-top: 4.5rem;
+  }
+  .hero-section .hero-title {
+    font-size: clamp(2.5rem, 8vh, 4rem);
+  }
+  .hero-section .hero-desc {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .hero-section .hero-buttons > * {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}

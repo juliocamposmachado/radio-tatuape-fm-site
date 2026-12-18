@@ -29,7 +29,7 @@ export default function Hero({ onListenLive }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] bg-cover bg-center pb-36 pt-24 sm:pt-28" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }}>
+    <section id="inicio" className="hero-section relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] bg-cover bg-center pb-36 pt-24 sm:pt-28" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }}>
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />
 
@@ -55,20 +55,20 @@ export default function Hero({ onListenLive }: HeroProps) {
       <div className="container-rock relative z-10 flex flex-col items-center text-center">
         <p className="section-eyebrow animate-fadeUp">São Paulo • Brasil</p>
 
-        <h1 className="title-glow mt-4 font-display text-6xl leading-none tracking-wide text-white animate-fadeUp sm:text-7xl md:text-8xl lg:text-9xl">
+        <h1 className="hero-title title-glow mt-4 font-display text-6xl leading-none tracking-wide text-white animate-fadeUp sm:text-7xl md:text-8xl lg:text-9xl">
           RÁDIO TATUAPÉ FM
         </h1>
 
-        <p className="mt-4 font-condensed text-lg uppercase tracking-[0.3em] text-rock-gold animate-fadeUp sm:text-xl">
+        <p className="hero-subtitle mt-4 font-condensed text-lg uppercase tracking-[0.3em] text-rock-gold animate-fadeUp sm:text-xl">
           Classic Rock • Hard Rock • Heavy Metal
         </p>
 
-        <p className="mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
+        <p className="hero-desc mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras
           lendárias aos B-Sides que você quase nunca ouve.
         </p>
 
-        <div className="mx-auto mt-10 flex w-full max-w-xs flex-col items-center gap-3 sm:max-w-sm">
+        <div className="hero-buttons mx-auto mt-10 flex w-full max-w-xs flex-col items-center gap-3 sm:max-w-sm">
           <button onClick={handlePrimary} className="btn-rock-primary w-full text-lg">
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
@@ -89,7 +89,7 @@ export default function Hero({ onListenLive }: HeroProps) {
           </a>
         </div>
 
-        <div className="mt-8 flex items-center gap-3 text-white/50">
+        <div className="hero-slogan mt-8 flex items-center gap-3 text-white/50">
           <Equalizer active={isPlaying} bars={5} className="h-6" />
           <span className="font-condensed text-sm uppercase tracking-wider">
             {RADIO.slogan}
