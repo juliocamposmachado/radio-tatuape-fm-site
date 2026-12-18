@@ -29,7 +29,7 @@ export default function Hero({ onListenLive }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden pb-36 pt-24 sm:pt-28">
+    <section id="inicio" className="relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] bg-cover bg-center pb-36 pt-24 sm:pt-28" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.75)), url(/radio-tatuape-fm-site/logo_site_radio_tatuape_fm_.png)" }}>
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground />
 
