@@ -6,10 +6,12 @@ import { useSeo, BASE_URL } from '@/hooks/useSeo';
 import { RADIO } from '@/data/site';
 import { trackUrl } from '@/utils/slug';
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY,
-);
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Sem configuracao do Supabase a pagina nunca pode apagar: o cliente
+// so nasce com URL+chave; sem elas, as paginas de artista/musica
+// mostram o estado vazio e o resto do site segue no ar.
+const supabase = SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 interface ArtistData {
   id: string;
@@ -35,6 +37,7 @@ export default function ArtistPage({ artistSlug }: { artistSlug: string }) {
   useEffect(() => {
     (async () => {
       setLoading(true);
+      if (!supabase) { setLoading(false); return; }
       const { data: artistData, error: artistErr } = await supabase
         .from('artists')
         .select('id, name, slug, cover_url, play_count, first_seen_at')
