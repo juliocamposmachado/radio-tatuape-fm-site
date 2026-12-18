@@ -13,7 +13,7 @@
     dancarDir: S + "dancar-dir.png",
     pular: S + "pular.png",
     sentado: S + "sentado.png",
-    andar: [S+"andar-1.png",S+"andar-2.png",S+"andar-3.png",S+"andar-4.png",S+"andar-5.png",S+"andar-6.png",S+"andar-7.png",S+"andar-8.png"]
+    andar: [S+"andar-1.png",S+"andar-2.png",S+"andar-3.png",S+"andar-4.png"]
   };
   Object.keys(FRAMES).forEach(function (k) { var v = FRAMES[k]; (Array.isArray(v) ? v : [v]).forEach(function (u) { var i = new Image(); i.src = u; }); });
 
