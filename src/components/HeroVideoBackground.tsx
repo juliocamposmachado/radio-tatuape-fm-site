@@ -119,6 +119,10 @@ export default function HeroVideoBackground() {
   const lastBumperTrackRef = useRef('');
 
   useEffect(() => {
+    trackKeyRef.current = trackKey;
+  }, [trackKey]);
+
+  useEffect(() => {
     queueRef.current = queue;
   }, [queue]);
 
@@ -154,6 +158,11 @@ export default function HeroVideoBackground() {
   const fallbackLoadedRef = useRef(false);
   const trackRef = useRef({ artist: '', title: '', version: '' });
   const lastSearchTrackRef = useRef('');
+  // Dono do clipe carregado: clipe de faixa anterior nunca continua
+  // tocando/loopando quando a faixa muda (Julio, 2026-12-18: clipe
+  // preso em loop enquanto outra música já tocava).
+  const clipTrackKeyRef = useRef('');
+  const trackKeyRef = useRef('');
   // Muda a cada retry para o efeito de troca rodar de novo mesmo
   // quando o videoId recarregado é o mesmo.
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -205,6 +214,7 @@ export default function HeroVideoBackground() {
           const usable = ids.filter((id) => !blockedIdsRef.current.has(id)).slice(0, 12);
           if (usable.length > 0) {
             exactClipRef.current = false;
+            clipTrackKeyRef.current = lastSearchTrackRef.current;
             loadRetriesRef.current = 0;
             loadedVideoRef.current = null;
             queueRef.current = usable;
@@ -379,6 +389,7 @@ export default function HeroVideoBackground() {
       if (token !== searchTokenRef.current) return;
       if (exactId && !blockedIdsRef.current.has(exactId)) {
         exactClipRef.current = true;
+        clipTrackKeyRef.current = trackKey;
         queueRef.current = [exactId];
         setQueue([exactId]);
         setIndex(0);
@@ -391,6 +402,7 @@ export default function HeroVideoBackground() {
       findYouTubeVideo(artist, title, version, true).then((ids) => {
         if (token !== searchTokenRef.current) return;
         fallbackLoadedRef.current = true;
+        clipTrackKeyRef.current = trackKey;
         const limitedIds = ids.filter((id) => !blockedIdsRef.current.has(id)).slice(0, 12);
         queueRef.current = limitedIds;
         setQueue(limitedIds);
@@ -479,6 +491,15 @@ export default function HeroVideoBackground() {
         },
         onStateChange: (event) => {
           if (event.data === window.YT.PlayerState.PLAYING) {
+            // PLAYING tardio de clipe de faixa anterior: pausa e ignora.
+            if (clipTrackKeyRef.current !== trackKeyRef.current) {
+              try {
+                event.target.pauseVideo();
+              } catch {
+                // Player em transição.
+              }
+              return;
+            }
             // Candidato com duração incompatível com a faixa real
             // (catálogo da Jukebox) não é o clipe dela: pula. Sem a
             // duração da faixa, vale a sanidade 45–780s.
@@ -501,8 +522,29 @@ export default function HeroVideoBackground() {
             event.target.mute();
             event.target.setPlaybackQuality('small');
           } else if (event.data === window.YT.PlayerState.ENDED) {
+            // Loop só do clipe da faixa atual e dentro do tempo dela:
+            // clipe de faixa anterior (ou metadado travado além da
+            // duração) não repete — pausa e o fundo de reserva assume.
+            const elapsed = getTrackElapsedTime();
+            const stale =
+              expectedDurationRef.current > 0 && elapsed > expectedDurationRef.current + 25;
+            if (
+              clipTrackKeyRef.current !== trackKeyRef.current ||
+              stale ||
+              !shouldPlayRef.current
+            ) {
+              try {
+                event.target.pauseVideo();
+              } catch {
+                // Player em transição.
+              }
+              playingRef.current = false;
+              setIsPlaying(false);
+              if (stale) setFailed(true);
+              return;
+            }
             event.target.seekTo(0, true);
-            if (shouldPlayRef.current) event.target.playVideo();
+            event.target.playVideo();
           } else if (event.data === window.YT.PlayerState.PAUSED) {
             playingRef.current = false;
             setIsPlaying(false);
@@ -618,12 +660,31 @@ export default function HeroVideoBackground() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       const player = playerRef.current;
-      if (!player || !playingRef.current || !shouldPlayRef.current) return;
+      if (!player || !playingRef.current) return;
       try {
+        // Clipe de outra faixa nunca continua: se o dono do clipe não
+        // é a faixa atual, pausa e esconde na hora.
+        if (clipTrackKeyRef.current !== trackKeyRef.current) {
+          player.pauseVideo();
+          playingRef.current = false;
+          setIsPlaying(false);
+          return;
+        }
+        if (!shouldPlayRef.current) return;
         const duration = player.getDuration?.() || 0;
         const current = player.getCurrentTime?.() || 0;
         if (!duration || duration <= 0) return;
-        const expected = Math.max(0, getTrackElapsedTime() + clock.videoOffset);
+        const elapsed = getTrackElapsedTime();
+        // Metadado travado: a faixa já passou da duração dela faz
+        // tempo — o clipe não loopa esperando; o fundo assume.
+        if (expectedDurationRef.current > 0 && elapsed > expectedDurationRef.current + 25) {
+          player.pauseVideo();
+          playingRef.current = false;
+          setIsPlaying(false);
+          setFailed(true);
+          return;
+        }
+        const expected = Math.max(0, elapsed + clock.videoOffset);
         const expectedInVideo = expected % duration;
         if (Math.abs(current - expectedInVideo) > 3) {
           player.seekTo(expectedInVideo, true);
