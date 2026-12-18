@@ -67,22 +67,29 @@
     }
     </script>
     <script>
-      // Tela cheia ao primeiro toque/clique (o navegador exige interacao do usuario)
+      // Tela cheia ao primeiro toque/clique (o navegador exige interacao do usuario).
+      // Tenta de novo a cada interacao ate conseguir: uma recusa (ex.: clique
+      // durante a abertura) nao pode gastar a unica chance.
       (function () {
-        var tentou = false;
+        var conseguiu = false;
         function telaCheia() {
-          if (tentou || document.fullscreenElement) return;
-          tentou = true;
+          if (conseguiu || document.fullscreenElement) { conseguiu = true; return; }
           var el = document.documentElement;
-          if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+          if (el.requestFullscreen) {
+            el.requestFullscreen().then(function () { conseguiu = true; }).catch(function () {});
+          }
         }
-        window.addEventListener('pointerdown', telaCheia, { once: true });
-        window.addEventListener('keydown', telaCheia, { once: true });
+        window.addEventListener('pointerdown', telaCheia);
+        window.addEventListener('keydown', telaCheia);
+        window.addEventListener('touchend', telaCheia);
+        document.addEventListener('fullscreenchange', function () {
+          if (document.fullscreenElement) conseguiu = true;
+        });
         window.__tatuapeTelaCheia = telaCheia;
       })();
     </script>
-    <script type="module" crossorigin src="/radio-tatuape-fm-site/assets/index-Ej-pZ-FB.js"></script>
-    <link rel="stylesheet" crossorigin href="/radio-tatuape-fm-site/assets/index-DUHhsT1b.css">
+    <script type="module" crossorigin src="/radio-tatuape-fm-site/assets/index-B9h3TIDa.js"></script>
+    <link rel="stylesheet" crossorigin href="/radio-tatuape-fm-site/assets/index-XvedtkSe.css">
   </head>
   <body>
     <div id="root"></div>
