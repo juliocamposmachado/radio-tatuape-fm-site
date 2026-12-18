@@ -64,9 +64,6 @@ export default function Header({ onListenLive }: HeaderProps) {
 
         {/* Listen live + hamburger */}
         <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-flex">
-            <InstallAppButton />
-          </span>
           <button
             onClick={onListenLive}
             className="btn-rock-primary hidden h-10 px-5 py-0 text-sm sm:inline-flex"

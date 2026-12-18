@@ -99,9 +99,10 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
             <Play className="h-5 w-5" fill="currentColor" />
             {isPlaying ? 'Pausar' : 'Ouvir Ao Vivo'}
           </button>
-          {/* Um site só para todos os aparelhos: o app é o site instalado
-              (PWA) — Windows, Linux, Android e iPhone, sem EXE. */}
-          <span className="relative block w-full">
+          {/* Desktop ainda não tem oferta de app (decisão do Julio,
+              2026-12-18): no computador, só o site. No celular, o botão
+              instala o site como app (PWA). */}
+          <span className="relative block w-full lg:hidden">
             {installed ? (
               <span className="btn-rock-ghost w-full border-green-500/60 bg-green-700/80 text-lg font-bold text-white backdrop-blur-sm">
                 <Check className="h-5 w-5" /> App instalado
@@ -128,9 +129,8 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
                 </button>
                 <strong className="block pr-6">Instalar a Rádio Tatuapé FM</strong>
                 <span className="mt-2 block">
-                  No <strong>Chrome ou Edge</strong> (computador e celular): menu{' '}
-                  <strong>⋮</strong> ou ícone de instalar na barra de endereço →{' '}
-                  <strong>“Instalar Rádio Tatuapé FM”</strong>.
+                  No <strong>Chrome</strong>: toque no menu <strong>⋮</strong> e escolha{' '}
+                  <strong>“Instalar app”</strong> ou <strong>“Adicionar à tela inicial”</strong>.
                 </span>
                 <span className="mt-2 block">
                   No <strong>iPhone</strong>: toque em <strong>Compartilhar</strong> e depois em{' '}
