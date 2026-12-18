@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Eye, EyeOff, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 import Equalizer from './Equalizer';
@@ -7,12 +6,12 @@ import HeroVideoBackground from './HeroVideoBackground';
 
 interface HeroProps {
   onListenLive: () => void;
+  recolhido: boolean;
 }
 
-export default function Hero({ onListenLive }: HeroProps) {
+export default function Hero({ onListenLive, recolhido }: HeroProps) {
   const { status, toggle } = usePlayer();
   const isPlaying = status === 'playing';
-  const [recolhido, setRecolhido] = useState(false);
 
   function handlePrimary() {
     if (status === 'playing') {
@@ -61,18 +60,8 @@ export default function Hero({ onListenLive }: HeroProps) {
       {/* Glow */}
       <div className="hero-veil pointer-events-none absolute left-1/2 top-1/3 z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
 
-      {/* Recolher/mostrar o texto do hero (desktop): ver o fundo sem texto por cima.
-          A barra fixa do player nunca some. */}
-      <button
-        type="button"
-        onClick={() => setRecolhido((v) => !v)}
-        aria-pressed={recolhido}
-        className="absolute right-4 top-24 z-20 hidden items-center gap-2 rounded-full border border-white/25 bg-black/45 px-4 py-2 font-condensed text-sm uppercase tracking-wider text-white backdrop-blur-sm transition hover:border-rock-red hover:text-rock-red lg:inline-flex"
-      >
-        {recolhido ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-        {recolhido ? 'Mostrar texto' : 'Recolher texto'}
-      </button>
-
+      {/* Recolher/mostrar o texto do hero: botão do olhinho no menu lateral
+          (SideRail). A barra fixa do player nunca some. */}
       <div className="hero-content container-rock relative z-10 flex flex-col items-center text-center">
         <p className="section-eyebrow animate-fadeUp">São Paulo • Brasil</p>
 

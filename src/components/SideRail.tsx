@@ -13,6 +13,8 @@ import {
   Images,
   MessageCircle,
   Download,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 
@@ -54,7 +56,12 @@ function scrollToSection(id: string) {
  * navegação lateral de portais de rádio. No celular ele não aparece:
  * a navegação mobile atual continua valendo.
  */
-export default function SideRail() {
+interface SideRailProps {
+  heroRecolhido: boolean;
+  onToggleHero: () => void;
+}
+
+export default function SideRail({ heroRecolhido, onToggleHero }: SideRailProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { canInstall, promptInstall } = useInstallPrompt();
@@ -125,6 +132,24 @@ export default function SideRail() {
       })}
 
       <div className="mt-auto flex flex-col items-center gap-1 pt-3">
+        {location.pathname === '/' && (
+          <button
+            type="button"
+            onClick={onToggleHero}
+            aria-pressed={heroRecolhido}
+            aria-label={heroRecolhido ? 'Mostrar o texto da primeira página' : 'Recolher o texto da primeira página'}
+            className={`group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+              heroRecolhido
+                ? 'bg-red-600 text-white'
+                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            {heroRecolhido ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+              {heroRecolhido ? 'Mostrar texto' : 'Recolher texto'}
+            </span>
+          </button>
+        )}
         {canInstall && (
           <button
             type="button"

@@ -29,7 +29,7 @@ import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
 import ArtistPage from '@/components/ArtistPage'; import { ListenStrip, NewsSection, PromoSection, TeamSection, GallerySection } from '@/components/EditorialSections';
 
-function HomePage() {
+function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
   const [modalOpen, setModalOpen] = useState(false);
   useTrackRegistration();
 
@@ -61,7 +61,7 @@ function HomePage() {
       <Header onListenLive={openPlayer} />
 
       <main>
-        <Hero onListenLive={openPlayer} />
+        <Hero onListenLive={openPlayer} recolhido={heroRecolhido} />
 
         {/* Featured player section */}
         <section id="radio" className="py-20 sm:py-28">
@@ -127,18 +127,19 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const [heroRecolhido, setHeroRecolhido] = useState(false);
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <PlayerProvider>
         <SyncClockProvider>
           <ScrollToTop />
-          <SideRail />
+          <SideRail heroRecolhido={heroRecolhido} onToggleHero={() => setHeroRecolhido((v) => !v)} />
           <div className="lg:pl-[72px]">
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<HomePage heroRecolhido={heroRecolhido} />} />
             <Route path="/musica/:artistSlug/:trackSlug" element={<SongPageWrapper />} />
             <Route path="/artista/:artistSlug" element={<ArtistPageWrapper />} />
-            <Route path="/aovivo" element={<LivePage />} />            <Route path="*" element={<HomePage />} />
+            <Route path="/aovivo" element={<LivePage />} />            <Route path="*" element={<HomePage heroRecolhido={heroRecolhido} />} />
           </Routes>
           </div>
           {/* Configuração de som: boas-vindas na primeira visita +
