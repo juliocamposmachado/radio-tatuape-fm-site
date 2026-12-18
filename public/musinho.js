@@ -1,104 +1,75 @@
-/* Musinho — atendente animado da Radio Tatuape FM (homenagem ao clipe do Windows) */
+/* Musinho — DJ mascote animado da Radio Tatuape FM, criada por Julio Cesar Campos Machado */
 (function () {
   var API = "https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho/";
   var css = document.createElement("style");
   css.textContent = [
-    "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif}",
-    "#musinho{width:96px;height:120px;cursor:pointer;animation:mus-bounce 1.6s ease-in-out infinite;transform-origin:50% 90%}",
-    "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}",
-    "#musinho.spin{animation:mus-spin .8s ease-in-out}",
-    "@keyframes mus-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}",
-    ".mus-eye{animation:mus-blink 3.4s infinite;transform-origin:center}",
+    "#musinho-wrap{position:fixed;right:14px;bottom:96px;z-index:9999;font-family:system-ui,sans-serif;text-align:center}",
+    "#musinho{width:104px;height:116px;cursor:pointer;animation:mus-bounce 1.8s ease-in-out infinite;transform-origin:50% 92%}",
+    "@keyframes mus-bounce{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}",
+    "#musinho .eye{animation:mus-blink 4s infinite;transform-origin:center}",
     "@keyframes mus-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}",
-    ".mus-arm{animation:mus-wave 1.2s ease-in-out infinite;transform-origin:68px 88px}",
-    "@keyframes mus-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-28deg)}}",
-    "#mus-bubble{position:absolute;right:86px;bottom:96px;width:230px;background:#fff;color:#111;border:3px solid #111;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:4px 4px 0 #111}",
-    "#mus-bubble:after{content:'';position:absolute;right:-14px;bottom:18px;border:7px solid transparent;border-left-color:#111}",
-    "#mus-chat{position:absolute;right:0;bottom:132px;width:300px;max-width:86vw;background:#111;color:#fff;border:3px solid #facc15;border-radius:18px;overflow:hidden;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}",
-    "#mus-head{background:#facc15;color:#111;padding:10px 12px;font-weight:800;font-size:15px}",
-    "#mus-msgs{height:230px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:14px}",
-    ".mus-m{max-width:85%;padding:8px 10px;border-radius:14px;line-height:1.35}",
-    ".mus-bot{background:#262626;align-self:flex-start;border-bottom-left-radius:4px}",
-    ".mus-user{background:#facc15;color:#111;align-self:flex-end;border-bottom-right-radius:4px}",
-    "#mus-row{display:flex;border-top:2px solid #333}",
-    "#mus-in{flex:1;background:#000;color:#fff;border:0;padding:11px;font-size:14px;outline:none}",
-    "#mus-send{background:#facc15;color:#111;border:0;padding:0 16px;font-weight:800;cursor:pointer}",
+    "#musinho .arm-wave{animation:mus-wave 1.6s ease-in-out infinite;transform-origin:88px 62px}",
+    "@keyframes mus-wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-24deg)}}",
+    "#musinho.spin{animation:mus-spin .7s ease-in-out}",
+    "@keyframes mus-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}",
+    "#musinho-tip{background:#111;color:#fff;border:2px solid #ffd400;border-radius:12px;padding:6px 10px;font-size:13px;max-width:190px;margin:0 auto 6px;box-shadow:0 4px 14px rgba(0,0,0,.35)}",
+    "#musinho-panel{display:none;width:300px;max-width:88vw;background:#141414;color:#f5f5f5;border:2px solid #ffd400;border-radius:16px;padding:12px;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.5)}",
+    "#musinho-panel h4{margin:0 0 4px;font-size:15px;color:#ffd400}",
+    "#musinho-panel p{margin:0 0 8px;font-size:12px;color:#bbb}",
+    "#musinho-log{height:170px;overflow-y:auto;background:#1e1e1e;border-radius:10px;padding:8px;font-size:13px;margin-bottom:8px}",
+    "#musinho-log .m{margin:4px 0}#musinho-log .u{text-align:right;color:#ffd400}",
+    "#musinho-row{display:flex;gap:6px}#musinho-input{flex:1;border-radius:8px;border:1px solid #444;background:#222;color:#fff;padding:8px}",
+    "#musinho-send{background:#ffd400;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}"
   ].join("");
   document.head.appendChild(css);
-
-  var svg = '<svg id="musinho" viewBox="0 0 100 125" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Musinho, sobrinho do tio Julio, atendente da radio">'
-    + '<ellipse cx="50" cy="118" rx="24" ry="5" fill="rgba(0,0,0,.35)"/>'
-    + '<path d="M34 84 q16 10 32 0 l4 26 q-20 8 -40 0 z" fill="#111" stroke="#facc15" stroke-width="2.5"/>'
-    + '<text x="50" y="102" text-anchor="middle" font-size="10" font-weight="900" fill="#facc15">DJ</text>'
-    + '<path class="mus-arm" d="M68 88 q16 -6 18 -20" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/>'
-    + '<path d="M32 88 q-12 2 -14 12" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/>'
-    + '<circle cx="50" cy="52" r="30" fill="#fff7d6" stroke="#111" stroke-width="3"/>'
-    + '<path d="M22 46 a28 24 0 0 1 56 0" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>'
-    + '<rect x="15" y="42" width="11" height="20" rx="5" fill="#facc15" stroke="#111" stroke-width="2.2"/>'
-    + '<rect x="74" y="42" width="11" height="20" rx="5" fill="#facc15" stroke="#111" stroke-width="2.2"/>'
-    + '<path d="M78 62 q-2 10 -12 12" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="64" cy="74" r="3" fill="#111"/>'
-    + '<g class="mus-eye"><circle cx="40" cy="52" r="5" fill="#111"/><circle cx="41.6" cy="50.4" r="1.7" fill="#fff"/></g>'
-    + '<g class="mus-eye"><circle cx="60" cy="52" r="5" fill="#111"/><circle cx="61.6" cy="50.4" r="1.7" fill="#fff"/></g>'
-    + '<circle cx="32" cy="62" r="4" fill="#fda4af" opacity=".8"/><circle cx="68" cy="62" r="4" fill="#fda4af" opacity=".8"/>'
-    + '<path d="M42 64 q8 7 16 0" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>'
-    + '<path d="M44 26 q6 -8 12 0" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"/>'
-    + '<text x="50" y="124" text-anchor="middle" font-size="9.5" font-weight="900" fill="#facc15">MUSINHO</text></svg>';
-
-  var wrap = document.createElement("div");
-  wrap.id = "musinho-wrap";
-  wrap.innerHTML = '<div id="mus-bubble">Oi! Eu sou o <b>Musinho</b> 🎧<br>DJ aprendiz da rádio. Clica em mim pra conversar!</div>'
-    + '<div id="mus-chat"><div id="mus-head">🎧 Musinho — atendente da rádio</div><div id="mus-msgs"></div>'
-    + '<div id="mus-row"><input id="mus-in" placeholder="Pergunta pra mim..." maxlength="300"><button id="mus-send">Enviar</button></div></div>'
-    + svg;
-  document.body.appendChild(wrap);
-
-
-  var dicas = [
-    "Sabia que uso IA pra calibrar o som da rádio? 🎧",
-    "Quer pedir uma música? É na Jukebox! 🎸",
-    "Rock Clássico às 14h, hein! 🤘",
-    "O rock não morreu, ele mora aqui! 📻",
-    "Clica em mim que eu te ajudo! 🎧"
+  var tips = [
+    "Oi! Eu sou o Musinho, DJ da Rádio Tatuapé FM! 🎧",
+    "Clica em mim pra conversar!",
+    "Quer pedir uma música? Fala comigo!",
+    "O rock não morreu, ele mora aqui! 🤘",
+    "Rádio Tatuapé FM, criada por Julio Cesar Campos Machado"
   ];
-  var bubble = document.getElementById("mus-bubble"), di = 0;
-  setInterval(function () {
-    if (document.getElementById("mus-chat").style.display === "block") return;
-    di = (di + 1) % dicas.length;
-    bubble.innerHTML = dicas[di];
-  }, 9000);
-
-  var chat = document.getElementById("mus-chat"), msgs = document.getElementById("mus-msgs");
-  var mus = document.getElementById("musinho");
-  function add(txt, cls) {
-    var d = document.createElement("div");
-    d.className = "mus-m " + cls;
-    d.textContent = txt;
-    msgs.appendChild(d);
-    msgs.scrollTop = msgs.scrollHeight;
-    return d;
-  }
+  var wrap = document.createElement("div"); wrap.id = "musinho-wrap";
+  wrap.innerHTML =
+    '<div id="musinho-tip">' + tips[0] + '</div>' +
+    '<div id="musinho" title="Falar com o Musinho">' +
+    '<svg viewBox="0 0 120 132" width="104" height="116">' +
+    '<ellipse cx="60" cy="124" rx="26" ry="5" fill="rgba(0,0,0,.3)"/>' +
+    '<path d="M38 78 q-16 6 -14 22" stroke="#3a6ea5" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+    '<g class="arm-wave"><path d="M82 78 q16 -4 18 -20" stroke="#3a6ea5" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="101" cy="55" r="6" fill="#ffd9a0"/></g>' +
+    '<rect x="36" y="66" width="48" height="46" rx="18" fill="#3a6ea5"/>' +
+    '<rect x="48" y="86" width="24" height="16" rx="4" fill="#ffd400"/><text x="60" y="98" text-anchor="middle" font-size="9" font-weight="bold" fill="#111">DJ</text>' +
+    '<circle cx="60" cy="44" r="26" fill="#ffd9a0"/>' +
+    '<path d="M34 44 a26 26 0 0 1 52 0" fill="none" stroke="#ffd400" stroke-width="7"/>' +
+    '<rect x="28" y="40" width="11" height="20" rx="5" fill="#ffd400"/><rect x="81" y="40" width="11" height="20" rx="5" fill="#ffd400"/>' +
+    '<path d="M86 58 q-2 10 -12 12" stroke="#333" stroke-width="3" fill="none"/><circle cx="72" cy="71" r="3.4" fill="#111"/>' +
+    '<g class="eye"><circle cx="51" cy="44" r="3.2" fill="#111"/><circle cx="69" cy="44" r="3.2" fill="#111"/></g>' +
+    '<path d="M52 55 q8 6 16 0" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="44" cy="52" r="4" fill="#ffb3a0" opacity=".7"/><circle cx="76" cy="52" r="4" fill="#ffb3a0" opacity=".7"/>' +
+    '</svg></div>' +
+    '<div id="musinho-panel"><h4>🎧 Musinho — DJ da Rádio Tatuapé FM</h4>' +
+    '<p>Posso te contar a programação, ajudar com pedidos e tirar dúvidas da rádio.</p>' +
+    '<div id="musinho-log"></div>' +
+    '<div id="musinho-row"><input id="musinho-input" placeholder="Pergunta pro Musinho..."><button id="musinho-send">Enviar</button></div></div>';
+  document.body.appendChild(wrap);
+  var tip = wrap.querySelector("#musinho-tip"), ti = 0;
+  setInterval(function () { ti = (ti + 1) % tips.length; tip.textContent = tips[ti]; }, 6000);
+  var mus = wrap.querySelector("#musinho"), panel = wrap.querySelector("#musinho-panel");
   mus.addEventListener("click", function () {
     mus.classList.remove("spin"); void mus.offsetWidth; mus.classList.add("spin");
-    var open = chat.style.display === "block";
-    chat.style.display = open ? "none" : "block";
-    bubble.style.display = open ? "block" : "none";
-    if (!open && !msgs.children.length) {
-      add("Oi! Sou o Musinho 🎧 DJ aprendiz da Rádio Tatuapé FM, criada pelo tio Julio! Pergunta aí: programação, Jukebox, o que quiser!", "mus-bot");
-    }
-    if (!open) document.getElementById("mus-in").focus();
+    panel.style.display = panel.style.display === "block" ? "none" : "block";
+    if (panel.style.display === "block") wrap.querySelector("#musinho-input").focus();
   });
+  var log = wrap.querySelector("#musinho-log"), input = wrap.querySelector("#musinho-input");
+  function add(cls, txt) { var d = document.createElement("div"); d.className = "m " + cls; d.textContent = txt; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+  add("", "Oi! Eu sou o Musinho 🎧 Pergunta aí: programação, pedidos, o que quiser saber da rádio!");
   function send() {
-    var inp = document.getElementById("mus-in");
-    var m = inp.value.trim();
-    if (!m) return;
-    inp.value = "";
-    add(m, "mus-user");
-    var wait = add("Musinho está pensando... 🎧", "mus-bot");
-    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: m }) })
+    var v = input.value.trim(); if (!v) return; input.value = ""; add("u", v); add("", "…");
+    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: v }) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { wait.textContent = j.resposta || "Travei! Tenta de novo? 🎸"; })
-      .catch(function () { wait.textContent = "Ops, perdi a conexão com meu cérebro! Tenta de novo daqui a pouco 🎸"; });
+      .then(function (d) { log.lastChild.textContent = d.resposta || "Hmm, não entendi. Tenta de novo?"; })
+      .catch(function () { log.lastChild.textContent = "Tô sem sinal agora 😅 Tenta daqui a pouquinho!"; });
   }
-  document.getElementById("mus-send").addEventListener("click", send);
-  document.getElementById("mus-in").addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+  wrap.querySelector("#musinho-send").addEventListener("click", send);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
 })();
