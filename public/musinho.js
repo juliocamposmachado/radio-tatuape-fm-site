@@ -23,8 +23,6 @@
     "#mus-row{display:flex;border-top:2px solid #333}",
     "#mus-in{flex:1;background:#000;color:#fff;border:0;padding:11px;font-size:14px;outline:none}",
     "#mus-send{background:#facc15;color:#111;border:0;padding:0 16px;font-weight:800;cursor:pointer}",
-    "#mus-ia{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9998;background:#111;color:#fff;border:3px solid #facc15;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;text-align:center;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.45)}",
-    "#mus-ia b{color:#facc15}"
   ].join("");
   document.head.appendChild(css);
 
@@ -54,11 +52,6 @@
     + svg;
   document.body.appendChild(wrap);
 
-  var ia = document.createElement("div");
-  ia.id = "mus-ia";
-  ia.innerHTML = "🎧 Para seu melhor <b>prazer auditivo</b>, usamos <b>inteligência artificial</b> na calibração do som — Rádio Tatuapé FM, criada por <b>Julio Cesar Campos Machado</b>";
-  document.body.appendChild(ia);
-  setTimeout(function () { ia.style.display = "none"; }, 25000);
 
   var dicas = [
     "Sabia que uso IA pra calibrar o som da rádio? 🎧",

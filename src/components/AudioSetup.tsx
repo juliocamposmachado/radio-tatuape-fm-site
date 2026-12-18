@@ -251,6 +251,15 @@ export default function AudioSetup() {
                   equalização e os avisos. Fica salvo neste navegador para
                   as próximas visitas.
                 </p>
+                <p className="mx-auto mt-4 max-w-sm rounded-xl border border-yellow-400/40 bg-yellow-400/10 px-4 py-3 text-sm leading-relaxed text-yellow-100">
+                  🎧 Para seu melhor <strong>prazer auditivo</strong>, usamos{' '}
+                  <strong>inteligência artificial</strong> na calibração do
+                  som — frequências agradáveis, sem excesso.
+                  <br />
+                  <span className="text-xs text-white/60">
+                    Rádio Tatuapé FM, criada por Julio Cesar Campos Machado
+                  </span>
+                </p>
                 <div className="mt-6 flex flex-col gap-3">
                   <button
                     ref={primaryBtnRef}
