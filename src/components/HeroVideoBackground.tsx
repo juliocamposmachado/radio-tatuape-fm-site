@@ -5,6 +5,7 @@ import { useSyncClock } from '@/context/SyncClockContext';
 import { identifyTrack } from '@/utils/songTitle';
 import {
   findYouTubeVideo,
+  getCandidateScore,
   getTrackInfo,
   isDurationCompatible,
   resolveExactClip,
@@ -93,6 +94,9 @@ export default function HeroVideoBackground() {
   const [playerReady, setPlayerReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Bumper preto entre as músicas (Fire Blast 2027, aprovado pelo Julio):
+  // toca na troca de faixa enquanto o próximo clipe carrega por baixo.
+  const [bumperActive, setBumperActive] = useState(false);
 
   const activeVideoId = queue[index] || null;
   const shouldPlay = allowed && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
@@ -110,6 +114,10 @@ export default function HeroVideoBackground() {
   // Clipe exato (fonte do MP3): dispensa o portão de duração.
   const exactClipRef = useRef(false);
   const loadTimeoutRef = useRef<number | null>(null);
+  const bumperVideoRef = useRef<HTMLVideoElement | null>(null);
+  const loopVideoRef = useRef<HTMLVideoElement | null>(null);
+  const bumperTimeoutRef = useRef<number | null>(null);
+  const lastBumperTrackRef = useRef('');
 
   useEffect(() => {
     queueRef.current = queue;
@@ -295,6 +303,43 @@ export default function HeroVideoBackground() {
     });
   }, [allowed, trackKey, artist, title, version]);
 
+  // Bumper entre as músicas: na troca de faixa, o logo preto com fade
+  // cobre a transição por 5s enquanto o clipe novo carrega por baixo
+  // (a sincronia usa o tempo decorrido da faixa, então nada se perde).
+  useEffect(() => {
+    if (!allowed || !trackKey || lastBumperTrackRef.current === trackKey) return;
+    lastBumperTrackRef.current = trackKey;
+    setBumperActive(true);
+    const video = bumperVideoRef.current;
+    if (video) {
+      try {
+        video.currentTime = 0;
+        void video.play().catch(() => undefined);
+      } catch {
+        // Sem autoplay do bumper, o timeout abaixo libera a tela.
+      }
+    }
+    if (bumperTimeoutRef.current !== null) window.clearTimeout(bumperTimeoutRef.current);
+    bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
+  }, [allowed, trackKey]);
+
+  // Loop preto sem clipe: fundo vivo quando não há clipe tocando.
+  useEffect(() => {
+    const video = loopVideoRef.current;
+    if (!video) return;
+    if (allowed && documentVisible && heroVisible) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [allowed, documentVisible, heroVisible]);
+
+  useEffect(() => {
+    return () => {
+      if (bumperTimeoutRef.current !== null) window.clearTimeout(bumperTimeoutRef.current);
+    };
+  }, []);
+
   // Cria o player uma vez. Troca de faixa reutiliza o mesmo iframe.
   useEffect(() => {
     if (!apiReady || !allowed || !activeVideoId || playerRef.current || !hostRef.current) return;
@@ -342,7 +387,11 @@ export default function HeroVideoBackground() {
             const duration = event.target.getDuration?.() || 0;
             if (
               !exactClipRef.current &&
-              !isDurationCompatible(duration, expectedDurationRef.current)
+              !isDurationCompatible(
+                duration,
+                expectedDurationRef.current,
+                getCandidateScore(loadedVideoRef.current || ''),
+              )
             ) {
               tryNextVideo();
               return;
@@ -458,8 +507,21 @@ export default function HeroVideoBackground() {
         aria-hidden="true"
         data-hero-video-id={activeVideoId || ''}
         data-hero-video-playing={isPlaying ? 'true' : 'false'}
+        data-hero-bumper={bumperActive ? 'true' : 'false'}
         className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
       >
+        {/* Sem clipe: loop preto com o logo respirando (Fire Blast 2027) */}
+        {allowed && (
+          <video
+            ref={loopVideoRef}
+            src={`${import.meta.env.BASE_URL}videos/loop-sem-clipe.mp4`}
+            muted
+            loop
+            playsInline
+            preload="auto"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
         <div
           className="hero-video-frame absolute left-1/2 top-1/2"
           style={{
@@ -471,6 +533,22 @@ export default function HeroVideoBackground() {
         >
           <div ref={hostRef} className="h-full w-full" />
         </div>
+        {/* Entre as músicas: bumper preto com fade in/out (5s, sem som) */}
+        {allowed && (
+          <video
+            ref={bumperVideoRef}
+            src={`${import.meta.env.BASE_URL}videos/bumper-entre-musicas.mp4`}
+            muted
+            playsInline
+            preload="auto"
+            onEnded={() => setBumperActive(false)}
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{
+              opacity: bumperActive ? 1 : 0,
+              transition: 'opacity 600ms ease',
+            }}
+          />
+        )}
       </div>
 
       {isPlaying && (artist || title) && (
