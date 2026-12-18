@@ -79,6 +79,14 @@ export default function Hero({ onListenLive }: HeroProps) {
           <button onClick={scrollToRadio} className="btn-rock-ghost w-full bg-rock-black/35 text-lg backdrop-blur-sm">
             Conheça a Rádio
           </button>
+          <a
+            href="/radio-tatuape-fm-site/app-desktop/RadioTatuapeFM-Instalador.exe"
+            download
+            className="btn-rock-ghost w-full bg-yellow-400/90 text-lg font-bold text-black backdrop-blur-sm transition hover:bg-yellow-300"
+            title="Baixar o player da Rádio Tatuapé FM para Windows"
+          >
+            ⬇ Baixar o Player (Windows)
+          </a>
         </div>
 
         <div className="mt-8 flex items-center gap-3 text-white/50">
