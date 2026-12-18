@@ -42,6 +42,16 @@ export default function Footer() {
                   </button>
                 </li>
               ))}
+              <li>
+                <a
+                  href="https://muse.ai/s/musinho-2d-ha6xvkcgj5xaxp/LpWT5lfmgb5PEu36SGwTqSDaEuHBdVGtsYaKFMup33c"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-condensed text-base text-white/70 transition hover:text-rock-red"
+                >
+                  Conheça o Musinho 🧬
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -57,9 +67,7 @@ export default function Footer() {
                 <br />
                 {RADIO.address.city}
                 <br />
-                {RADIO.address.zip
-                  ? `CEP ${RADIO.address.zip} — ${RADIO.address.country}`
-                  : RADIO.address.country}
+                CEP {RADIO.address.zip} — {RADIO.address.country}
               </address>
             </div>
           </div>
