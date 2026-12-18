@@ -611,6 +611,30 @@ export default function HeroVideoBackground() {
     return () => window.clearInterval(id);
   }, [allowed, trackKey, documentVisible, heroVisible, failed, playerReady, armLoadTimeout]);
 
+  // Sincronia contínua: o clipe nasce no ponto certo da música
+  // (startSeconds pelo tempo decorrido), mas buffer e deriva podem
+  // afastar vídeo e áudio. A cada 15s, se o desvio passar de 3s,
+  // o vídeo volta ao ponto exato da faixa no ar.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player || !playingRef.current || !shouldPlayRef.current) return;
+      try {
+        const duration = player.getDuration?.() || 0;
+        const current = player.getCurrentTime?.() || 0;
+        if (!duration || duration <= 0) return;
+        const expected = Math.max(0, getTrackElapsedTime() + clock.videoOffset);
+        const expectedInVideo = expected % duration;
+        if (Math.abs(current - expectedInVideo) > 3) {
+          player.seekTo(expectedInVideo, true);
+        }
+      } catch {
+        // Player em transição: a próxima checagem corrige.
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [getTrackElapsedTime, clock.videoOffset]);
+
   useEffect(() => {
     return () => {
       clearLoadTimeout();
