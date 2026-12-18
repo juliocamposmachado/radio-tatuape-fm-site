@@ -418,9 +418,7 @@ export default function HeroVideoBackground() {
       }
     }
     if (bumperTimeoutRef.current !== null) window.clearTimeout(bumperTimeoutRef.current);
-    if (!window.location.search.includes('bumper=teste')) {
-      bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
-    }
+    bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
   }, [allowed, trackKey]);
 
   // Loop preto sem clipe: fundo vivo quando não há clipe tocando.
@@ -696,16 +694,7 @@ export default function HeroVideoBackground() {
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            onEnded={(event) => {
-              // Modo de prova (?bumper=teste): repete o bumper para a
-              // verificação visual conseguir fotografar a transição.
-              if (window.location.search.includes('bumper=teste')) {
-                event.currentTarget.currentTime = 0;
-                void event.currentTarget.play().catch(() => undefined);
-                return;
-              }
-              setBumperActive(false);
-            }}
+            onEnded={() => setBumperActive(false)}
             className="absolute inset-0 h-full w-full object-cover"
             style={{
               opacity: bumperActive ? 1 : 0,
