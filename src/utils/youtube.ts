@@ -12,7 +12,7 @@ interface SearchResult {
 
 const videoCache = new Map<string, string[]>();
 const searchPromises = new Map<string, Promise<string[]>>();
-const durationCache = new Map<string, Promise<number>>();
+
 
 // ─── Casamento de clipe v3 (2026-12-18) ───────────────────────────────
 //
@@ -65,6 +65,11 @@ const BAD_TERMS: Array<[string, number]> = [
   ['in the style of', 60], ['loop', 40], ['how to play', 70],
   ['chipmunk', 60], ['versao', 35], ['acustico', 35], ['acoustic', 35],
   ['parodia', 70], ['mashup', 50],
+  // Versão em outro idioma não é a faixa da rádio (ex.: "Versión en
+  // Español" de Caleidoscópio venceu o clipe oficial PT na auditoria
+  // de 2026-12-18). Só vale se a própria faixa for essa versão.
+  ['en espanol', 60], ['em espanhol', 60], ['spanish version', 60],
+  ['english version', 50], ['versao em ingles', 50], ['version anglaise', 50],
 ];
 
 interface ArtistEvidence {
@@ -145,6 +150,15 @@ function scoreCandidate(
 
 const MIN_SCORE = 50;
 
+// Pontuação do candidato aprovado, para o player afrouxar a régua de
+// duração só em clipe oficial de alta confiança (ver
+// isDurationCompatible). Clipe do mapa verificado entra com 999.
+const scoreById = new Map<string, number>();
+
+export function getCandidateScore(id: string): number {
+  return scoreById.get(id) ?? 0;
+}
+
 async function rerankCandidates(
   ids: string[],
   artist: string,
@@ -177,6 +191,7 @@ async function rerankCandidates(
     if (enrichedCount === 0) return ids;
     const passed = enriched.filter((e) => e.ok && e.score >= MIN_SCORE);
     passed.sort((x, y) => y.score - x.score);
+    for (const e of passed) scoreById.set(e.id, e.score);
     // Nenhum candidato convincente: vazio (o site mostra o logo).
     // Clipe errado no fundo é pior que nenhum clipe.
     return passed.map((e) => e.id);
@@ -185,58 +200,119 @@ async function rerankCandidates(
   }
 }
 
+export interface TrackInfo {
+  /** Duração real da faixa no catálogo (0 = desconhecida). */
+  duration: number;
+  /**
+   * ID exato do vídeo de onde o MP3 da biblioteca foi baixado, quando a
+   * biblioteca guarda essa identidade (URL no comentário ou [id] no nome
+   * do arquivo). É o casamento perfeito: o clipe é a fonte do áudio.
+   */
+  videoId: string;
+}
+
+const infoCache = new Map<string, Promise<TrackInfo>>();
+
+/**
+ * Dados da faixa no catálogo da Jukebox (servidor da rádio): duração
+ * real e, quando a biblioteca sabe, o vídeo exato de origem do MP3.
+ */
+export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> {
+  const key = `${normalizeText(artist)}|${normalizeText(title)}`;
+  const cached = infoCache.get(key);
+  if (cached) return cached;
+  const promise = (async (): Promise<TrackInfo> => {
+    const empty: TrackInfo = { duration: 0, videoId: '' };
+    try {
+      const q = encodeURIComponent(`${artist} ${title}`.trim());
+      const resp = await fetch(`${JUKEBOX_API_URL}/catalog?q=${q}`);
+      if (!resp.ok) return empty;
+      const data = (await resp.json()) as {
+        tracks?: Array<{
+          artist?: string;
+          title?: string;
+          duration?: number;
+          video_id?: string | null;
+        }>;
+      };
+      const tracks = data.tracks || [];
+      const toInfo = (tr: (typeof tracks)[number]): TrackInfo => ({
+        duration: tr.duration && tr.duration > 0 ? tr.duration : 0,
+        videoId: tr.video_id && isValidVideoId(tr.video_id) ? tr.video_id : '',
+      });
+      const aS = squash(artist);
+      const sS = squash(title);
+      for (const tr of tracks) {
+        if (squash(tr.artist || '') === aS && squash(tr.title || '') === sS) {
+          return toInfo(tr);
+        }
+      }
+      for (const tr of tracks) {
+        if (
+          tokenRatio(artist, tr.artist || '') >= 0.6 &&
+          tokenRatio(title, tr.title || '') >= 0.8
+        ) {
+          return toInfo(tr);
+        }
+      }
+      return empty;
+    } catch {
+      return empty;
+    }
+  })();
+  infoCache.set(key, promise);
+  return promise;
+}
+
 /**
  * Duração real da faixa no catálogo da Jukebox (servidor da rádio).
  * Serve de régua para descartar candidato com duração incompatível.
  * Retorna 0 quando não encontra (aí vale só a sanidade 45–780s).
  */
 export function getTrackDuration(artist: string, title: string): Promise<number> {
-  const key = `${normalizeText(artist)}|${normalizeText(title)}`;
-  const cached = durationCache.get(key);
-  if (cached) return cached;
-  const promise = (async () => {
-    try {
-      const q = encodeURIComponent(`${artist} ${title}`.trim());
-      const resp = await fetch(`${JUKEBOX_API_URL}/catalog?q=${q}`);
-      if (!resp.ok) return 0;
-      const data = (await resp.json()) as {
-        tracks?: Array<{ artist?: string; title?: string; duration?: number }>;
-      };
-      const aS = squash(artist);
-      const sS = squash(title);
-      for (const tr of data.tracks || []) {
-        if (squash(tr.artist || '') === aS && squash(tr.title || '') === sS) {
-          return tr.duration && tr.duration > 0 ? tr.duration : 0;
-        }
-      }
-      for (const tr of data.tracks || []) {
-        if (
-          tokenRatio(artist, tr.artist || '') >= 0.6 &&
-          tokenRatio(title, tr.title || '') >= 0.8
-        ) {
-          return tr.duration && tr.duration > 0 ? tr.duration : 0;
-        }
-      }
-      return 0;
-    } catch {
-      return 0;
-    }
-  })();
-  durationCache.set(key, promise);
-  return promise;
+  return getTrackInfo(artist, title).then((info) => info.duration);
 }
 
-/** O vídeo pode ser o clipe desta faixa, pela duração? */
-export function isDurationCompatible(videoDuration: number, trackDuration: number): boolean {
+/**
+ * O vídeo pode ser o clipe desta faixa, pela duração?
+ *
+ * Clipe oficial costuma ter intro/créditos ou edição single, então a
+ * duração difere da faixa da rádio: Caleidoscópio (ParalamasVEVO) tem
+ * 263s contra 211s da faixa e Wicked Game (official video) 246s
+ * contra 287s — a régua fixa de 30s pulava os dois clipes oficiais
+ * (auditoria de 2026-12-18). A tolerância cresce com a faixa (22%)
+ * e, para candidato oficial de alta confiança (score ≥ 140), vai a
+ * 75s. Candidato fraco continua com a régua apertada.
+ */
+export function isDurationCompatible(
+  videoDuration: number,
+  trackDuration: number,
+  score = 0,
+): boolean {
   if (!videoDuration || videoDuration <= 0) return true;
   if (videoDuration < 45 || videoDuration > 780) return false;
   if (!trackDuration || trackDuration <= 0) return true;
-  return Math.abs(videoDuration - trackDuration) <= 30;
+  let tolerance = Math.max(30, Math.round(trackDuration * 0.22));
+  if (score >= 140) tolerance = Math.max(tolerance, 75);
+  return Math.abs(videoDuration - trackDuration) <= tolerance;
 }
 
 export function isValidVideoId(id: string): boolean {
   if (!id || id.length !== 11) return false;
   return /^[a-zA-Z0-9_-]{11}$/.test(id);
+}
+
+/**
+ * Clipe exato da faixa, sem busca: mapa verificado à mão ou o vídeo de
+ * origem que a biblioteca guarda (o MP3 foi baixado dele). Retorna ''
+ * quando a identidade é desconhecida — aí a busca ranqueada decide.
+ */
+export async function resolveExactClip(artist: string, title: string): Promise<string> {
+  const verified =
+    CLIPES_VERIFICADOS[`${normalizeText(artist)}|${normalizeText(title)}`];
+  if (verified && isValidVideoId(verified)) return verified;
+  const info = await getTrackInfo(artist, title);
+  return info.videoId;
 }
 
 /**
@@ -255,9 +331,8 @@ export async function findYouTubeVideo(
   const cleanTitle = (title || '').trim();
   if (!cleanArtist && !cleanTitle) return [];
 
-  const verified =
-    CLIPES_VERIFICADOS[`${normalizeText(cleanArtist)}|${normalizeText(cleanTitle)}`];
-  if (verified && isValidVideoId(verified)) return [verified];
+  const exact = await resolveExactClip(cleanArtist, cleanTitle);
+  if (exact) return [exact];
 
   const cacheKey = `${cleanArtist}|${cleanTitle}|${version || ''}`.toLowerCase();
   const cached = videoCache.get(cacheKey);

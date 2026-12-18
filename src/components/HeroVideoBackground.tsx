@@ -3,7 +3,12 @@ import { VolumeX, Youtube } from 'lucide-react';
 import { useRadioStatus } from '@/hooks/useRadioStatus';
 import { useSyncClock } from '@/context/SyncClockContext';
 import { identifyTrack } from '@/utils/songTitle';
-import { findYouTubeVideo, getTrackDuration, isDurationCompatible } from '@/utils/youtube';
+import {
+  findYouTubeVideo,
+  getTrackInfo,
+  isDurationCompatible,
+  resolveExactClip,
+} from '@/utils/youtube';
 
 interface NetworkInformationLike extends EventTarget {
   saveData?: boolean;
@@ -102,6 +107,8 @@ export default function HeroVideoBackground() {
   const loadedVideoRef = useRef<string | null>(null);
   const searchTokenRef = useRef(0);
   const expectedDurationRef = useRef(0);
+  // Clipe exato (fonte do MP3): dispensa o portão de duração.
+  const exactClipRef = useRef(false);
   const loadTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -258,18 +265,33 @@ export default function HeroVideoBackground() {
     indexRef.current = 0;
 
     expectedDurationRef.current = 0;
-    getTrackDuration(artist, title).then((d) => {
-      if (token === searchTokenRef.current) expectedDurationRef.current = d;
+    exactClipRef.current = false;
+    getTrackInfo(artist, title).then((info) => {
+      if (token === searchTokenRef.current) expectedDurationRef.current = info.duration;
     });
 
-    findYouTubeVideo(artist, title, version).then((ids) => {
+    // Primeiro o casamento exato: o vídeo de onde o MP3 foi baixado.
+    // Só quando a biblioteca não sabe a origem é que a busca decide.
+    resolveExactClip(artist, title).then((exactId) => {
       if (token !== searchTokenRef.current) return;
-      const limitedIds = ids.slice(0, 12);
-      queueRef.current = limitedIds;
-      setQueue(limitedIds);
-      setIndex(0);
-      indexRef.current = 0;
-      setFailed(limitedIds.length === 0);
+      if (exactId) {
+        exactClipRef.current = true;
+        queueRef.current = [exactId];
+        setQueue([exactId]);
+        setIndex(0);
+        indexRef.current = 0;
+        setFailed(false);
+        return;
+      }
+      findYouTubeVideo(artist, title, version).then((ids) => {
+        if (token !== searchTokenRef.current) return;
+        const limitedIds = ids.slice(0, 12);
+        queueRef.current = limitedIds;
+        setQueue(limitedIds);
+        setIndex(0);
+        indexRef.current = 0;
+        setFailed(limitedIds.length === 0);
+      });
     });
   }, [allowed, trackKey, artist, title, version]);
 
@@ -318,7 +340,10 @@ export default function HeroVideoBackground() {
             // (catálogo da Jukebox) não é o clipe dela: pula. Sem a
             // duração da faixa, vale a sanidade 45–780s.
             const duration = event.target.getDuration?.() || 0;
-            if (!isDurationCompatible(duration, expectedDurationRef.current)) {
+            if (
+              !exactClipRef.current &&
+              !isDurationCompatible(duration, expectedDurationRef.current)
+            ) {
               tryNextVideo();
               return;
             }
