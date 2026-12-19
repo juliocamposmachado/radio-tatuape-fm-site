@@ -92,7 +92,7 @@
     var mem='';
     try{ if(performance && performance.memory) mem=' · mem '+Math.round(performance.memory.usedJSHeapSize/1048576)+' MB'; }catch(e){}
     var up=Math.floor((now-t0)/1000);
-    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s<br>quadros '+fps+'/s · travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+mem+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
+    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s · conexoes de audio '+reconexoes+'<br>quadros '+fps+'/s · travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+mem+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
   },500);
   log('fonte: '+playerSrc);
   ['loadstart','loadedmetadata','loadeddata','canplay','canplaythrough','playing','waiting','stalled','suspend','pause','ended','error','abort','emptied'].forEach(function(ev){
