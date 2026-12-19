@@ -19,7 +19,7 @@ export function NatalLuzinhas() {
   const total = 28;
   return (
     <div
-      className="natal-luzinhas pointer-events-none absolute inset-x-0 top-[68px] z-[3] h-10 sm:top-[76px]"
+      className="natal-luzinhas pointer-events-none absolute inset-x-0 top-[58px] z-[3] h-10 sm:top-[76px]"
       aria-hidden="true"
     >
       {/* Fio com caimento (sag) desenhado em SVG leve */}
