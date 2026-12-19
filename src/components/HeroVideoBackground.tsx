@@ -68,7 +68,7 @@ function canUseBackgroundVideo(): boolean {
  * continua com o fundo gráfico atual. O vídeo pausa fora da tela, com a
  * aba oculta, em economia de dados ou com movimento reduzido.
  */
-export default function HeroVideoBackground() {
+export default function HeroVideoBackground({ recolhido = false }: { recolhido?: boolean }) {
   const { metadata } = useRadioStatus();
   const { getTrackElapsedTime, clock } = useSyncClock();
 
@@ -804,7 +804,16 @@ export default function HeroVideoBackground() {
     const aspect = 16 / 9;
     let frameWidth = width;
     let frameHeight = width / aspect;
-    if (frameHeight < height) {
+    if (recolhido) {
+      // Texto recolhido (olhinho): o clipe é a atração — quadro
+      // INTEIRO dentro do espaço de conteúdo (à direita do menu
+      // lateral), sem corte nas bordas (Julio, 2026-12-18).
+      if (frameHeight > height) {
+        frameHeight = height;
+        frameWidth = height * aspect;
+      }
+    } else if (frameHeight < height) {
+      // Com texto: fundo ambiente em cover, como aprovado.
       frameHeight = height;
       frameWidth = height * aspect;
     }
@@ -812,7 +821,7 @@ export default function HeroVideoBackground() {
       width: `${Math.ceil(frameWidth)}px`,
       height: `${Math.ceil(frameHeight)}px`,
     };
-  }, [size]);
+  }, [size, recolhido]);
 
   return (
     <>
@@ -825,6 +834,7 @@ export default function HeroVideoBackground() {
         data-sync-state={syncPulse ? 'pulse' : syncLocked ? 'locked' : 'syncing'}
         data-sync-drift-ms={syncDriftMs}
         data-sync-bpm={ritmoRef.current.bpm || 0}
+        data-hero-fit={recolhido ? 'contain' : 'cover'}
         className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
       >
         {/* Sem clipe: loop preto com o logo respirando (Fire Blast 2027) */}
@@ -842,14 +852,14 @@ export default function HeroVideoBackground() {
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
           />
         )}
         <div
           className="hero-video-frame absolute left-1/2 top-1/2"
           style={{
             ...frameStyle,
-            transform: 'translate(-50%, -50%) scale(1.06)',
+            transform: `translate(-50%, -50%) scale(${recolhido ? 1 : 1.06})`,
             opacity: isPlaying ? 1 : 0,
             transition: 'opacity 900ms ease',
           }}
@@ -881,7 +891,7 @@ export default function HeroVideoBackground() {
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
             style={{
               opacity: syncPulse ? 0.45 : bumperActive ? 0.92 : 0,
               transition: 'opacity 700ms ease',

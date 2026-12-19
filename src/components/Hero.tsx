@@ -51,7 +51,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
       <AnimatedLogo />
 
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
-      <HeroVideoBackground />
+      <HeroVideoBackground recolhido={recolhido} />
 
       {/* Brilho suave varrendo o fundo de tempos em tempos */}
       <div className="hero-shine pointer-events-none z-[2]" />
