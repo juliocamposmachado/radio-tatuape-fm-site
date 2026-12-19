@@ -37,7 +37,10 @@
   document.onclick=toggle;
   document.onkeydown=function(e){ toggle(); };
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; };
-  player.onerror=function(){ status.innerHTML='Reconectando…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
+  player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
+  player.oncanplay=function(){ status.innerHTML='Áudio pronto — aperte OK'; };
+  player.onstalled=function(){ status.innerHTML='Carregando áudio…'; };
+  setInterval(function(){ if(!playing) status.innerHTML='Estado: rede '+player.networkState+' · pronto '+player.readyState+(player.error?' · erro '+player.error.code:''); },4000);
   // tenta tocar sozinho; se o navegador bloquear, o OK do controle resolve
   setTimeout(function(){ var p=player.play(); if(p&&p.then){ p.then(function(){ playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; }).catch(function(){}); } },800);
   function upd(){
