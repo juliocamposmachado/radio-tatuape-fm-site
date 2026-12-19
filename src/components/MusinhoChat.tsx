@@ -113,17 +113,26 @@ export default function MusinhoChat() {
     setTexto('');
     setMsgs((m) => [...m, { de: 'ouvinte', texto: msg, hora: agora() }]);
     setDigitando(true);
-    try {
+    // O Musinho pensa na VM (modelo local): a resposta pode levar
+    // 1-2 min sob carga. Uma nova tentativa automática antes de desistir.
+    const tentar = async (): Promise<string> => {
       const r = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mensagem: msg, sessao: sessao.current }),
       });
       const d = await r.json();
-      setMsgs((m) => [
-        ...m,
-        { de: 'musinho', texto: d?.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸', hora: agora() },
-      ]);
+      return d?.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸';
+    };
+    try {
+      let resposta: string;
+      try {
+        resposta = await tentar();
+      } catch {
+        await new Promise((res) => setTimeout(res, 4000));
+        resposta = await tentar();
+      }
+      setMsgs((m) => [...m, { de: 'musinho', texto: resposta, hora: agora() }]);
     } catch {
       setMsgs((m) => [
         ...m,
