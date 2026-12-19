@@ -890,7 +890,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               alt=""
               className="hero-cover-zoom absolute left-1/2 top-1/2 rounded-2xl shadow-2xl"
               style={{
-                width: 'min(23vmin, 210px)',
+                width: 'min(46vmin, 420px)',
                 height: 'min(46vmin, 420px)',
                 objectFit: 'cover',
                 transform: 'translate(-50%, -50%)',
