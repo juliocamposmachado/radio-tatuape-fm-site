@@ -48,7 +48,22 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
           Entre as músicas ele segue vivo (respira devagar), sem
           interferir no áudio nem no clipe de fundo. */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#160606_0%,#0a0a0a_70%)]" />
-      <AnimatedLogo />
+      {/* Celular: fundo de chamas em loop (Julio 2026-12-19) — o logo
+          some no mobile, o fogo assume o fundo. Desktop: logo animado. */}
+      <video
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 lg:hidden"
+        src={`${import.meta.env.BASE_URL}videos/chamas-loop.mp4`}
+        poster={`${import.meta.env.BASE_URL}videos/chamas-poster.jpg`}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+      />
+      <div className="hidden lg:block">
+        <AnimatedLogo />
+      </div>
 
       {/* Vídeo mudo da música ao vivo, atrás de todo o conteúdo do hero */}
       <HeroVideoBackground recolhido={recolhido} />
