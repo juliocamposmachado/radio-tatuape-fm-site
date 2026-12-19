@@ -61,6 +61,17 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         preload="auto"
         aria-hidden="true"
       />
+      {/* Malha quadriculada sobre as chamas: mesma tecnica do desktop
+          (disfarca a compressao e da textura de tela de rock) */}
+      <div
+        className="pointer-events-none absolute inset-0 lg:hidden"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(0,0,0,0.46) 1px, transparent 1.3px), repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px)',
+          backgroundSize: '3px 3px, 100% 3px',
+        }}
+        aria-hidden="true"
+      />
       <div className="hidden lg:block">
         <AnimatedLogo />
       </div>
