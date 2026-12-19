@@ -54,6 +54,9 @@ function canUseBackgroundVideo(): boolean {
   if (document.documentElement.dataset.radioDesktopApp === '1') return false;
   if (navigator.userAgent.includes('Electron')) return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  // Celular: sem video de fundo (Julio 2026-12-19) — no mobile fica a
+  // capa do album / logo animado; o clipe e so na versao desktop.
+  if (window.matchMedia('(max-width: 1023px)').matches) return false;
 
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
   if (connection?.saveData) return false;
@@ -303,6 +306,8 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   // instante ocioso para não disputar com o primeiro desenho do hero.
   useEffect(() => {
     const update = () => setAllowed(canUseBackgroundVideo());
+    const mqDesktop = window.matchMedia('(min-width: 1024px)');
+    mqDesktop.addEventListener('change', update);
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
@@ -325,6 +330,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       motionQuery.removeEventListener('change', update);
+      mqDesktop.removeEventListener('change', update);
       connection?.removeEventListener('change', update);
     };
   }, []);
