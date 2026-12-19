@@ -23,7 +23,12 @@ import {
   getDevice,
   type DeviceId,
 } from '@/lib/audioSetup';
-import LeadCaptureStep, { leadsJaVisto } from './LeadCaptureStep';
+import LeadCaptureStep, {
+  leadsJaVisto,
+  ConsentStep,
+  consentDecidido,
+  registrarConsentimento,
+} from './LeadCaptureStep';
 
 const DEVICE_ICONS: Record<DeviceId, typeof Headphones> = {
   fone: Headphones,
@@ -69,7 +74,7 @@ export default function AudioSetup() {
     play,
   } = usePlayer();
 
-  type LocalStep = SetupStep | 'leads';
+  type LocalStep = SetupStep | 'leads' | 'consent';
   const [step, setStep] = useState<LocalStep>('welcome');
   const [notifyBusy, setNotifyBusy] = useState(false);
   const autoShownRef = useRef(false);
@@ -77,8 +82,11 @@ export default function AudioSetup() {
 
   // Primeira visita: sem registro salvo, o cartão de boas-vindas
   // aparece uma única vez (pequena espera para a página assentar).
+  // Quem já configurou o som antes do cartão de leads existir também
+  // vê o cartão (Julio, 2026-12-19 19:56: ele abriu e não viu).
   useEffect(() => {
-    if (audioSetup || autoShownRef.current) return;
+    if (autoShownRef.current) return;
+    if (audioSetup && leadsJaVisto() && consentDecidido()) return;
     autoShownRef.current = true;
     const id = setTimeout(() => openSetup('welcome'), 900);
     return () => clearTimeout(id);
@@ -88,14 +96,26 @@ export default function AudioSetup() {
   // passo 1 ao reconfigurar pelo botão "Ajustar som").
   useEffect(() => {
     if (setupOpen) {
-      // Primeira visita: cartão de leads antes das boas-vindas.
-      if (setupStartStep === 'welcome' && !audioSetup && !leadsJaVisto()) {
+      // Ordem da primeira visita: leads → consentimento → setup.
+      if (setupStartStep === 'welcome' && !leadsJaVisto()) {
         setStep('leads');
+      } else if (setupStartStep === 'welcome' && !consentDecidido()) {
+        setStep('consent');
       } else {
         setStep(setupStartStep);
       }
     }
   }, [setupOpen, setupStartStep, audioSetup]);
+
+  const avancarAposLeads = () => {
+    if (!consentDecidido()) setStep('consent');
+    else if (audioSetup) closeSetup();
+    else setStep('welcome');
+  };
+  const avancarAposConsent = () => {
+    if (audioSetup) closeSetup();
+    else setStep('welcome');
+  };
 
   // Trava a rolagem da página enquanto o cartão está aberto e
   // devolve o foco ao botão principal a cada passo.
@@ -128,8 +148,10 @@ export default function AudioSetup() {
     : 'unsupported';
 
   function handleClose() {
-    // Fechar no cartão de leads só avança para as boas-vindas.
-    if (step === 'leads') { setStep('welcome'); return; }
+    // Fechar no cartão de leads avança para o consentimento; fechar no
+    // consentimento vale como "Não permitir" (nunca consentimento calado).
+    if (step === 'leads') { avancarAposLeads(); return; }
+    if (step === 'consent') { registrarConsentimento(false); avancarAposConsent(); return; }
     // Fechar nas boas-vindas = "Agora não". Fechar no meio da
     // configuração guarda o que já foi ajustado (aplica na hora).
     if (step === 'welcome') dismissSetup();
@@ -240,12 +262,16 @@ export default function AudioSetup() {
               <X className="h-4 w-4" />
             </button>
 
-            {step !== 'welcome' && step !== 'done' && step !== 'leads' && (
+            {step !== 'welcome' && step !== 'done' && step !== 'leads' && step !== 'consent' && (
               <p className="section-eyebrow pr-10">{STEP_LABEL[step]}</p>
             )}
 
             {step === 'leads' && (
-              <LeadCaptureStep onDone={() => setStep('welcome')} />
+              <LeadCaptureStep onDone={avancarAposLeads} />
+            )}
+
+            {step === 'consent' && (
+              <ConsentStep onDone={avancarAposConsent} />
             )}
 
             {step === 'welcome' && (

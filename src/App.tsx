@@ -34,6 +34,25 @@ import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
 import ArtistPage from '@/components/ArtistPage'; import { ListenStrip, NewsSection, PromoSection, TeamSection, GallerySection } from '@/components/EditorialSections';
 
+function AnalyticsDeferred() {
+  useEffect(() => {
+    // Coleta só com consentimento; módulo sob demanda, após o idle.
+    const iniciar = () => {
+      import('@/lib/analytics').then((m) => m.iniciarAnalytics()).catch(() => undefined);
+    };
+    const id = window.setTimeout(iniciar, 4000);
+    const aoConsentir = (e: Event) => {
+      if ((e as CustomEvent).detail?.permitiu) iniciar();
+    };
+    window.addEventListener('tatuape:consentimento', aoConsentir);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('tatuape:consentimento', aoConsentir);
+    };
+  }, []);
+  return null;
+}
+
 function ChatDeferred() {
   const [pronto, setPronto] = useState(false);
   useEffect(() => {
@@ -147,6 +166,7 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
       {/* Chat do DJ Musinho (estilo WhatsApp) — montado após o idle,
           com o áudio já tocando; chunk separado via React.lazy. */}
       <ChatDeferred />
+      <AnalyticsDeferred />
 
       {/* Full player modal (opened from mini-player / header) */}
       <PlayerModal open={modalOpen} onClose={() => setModalOpen(false)} />

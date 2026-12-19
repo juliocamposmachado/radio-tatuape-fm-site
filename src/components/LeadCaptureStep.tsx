@@ -25,6 +25,73 @@ function marcarVisto() {
   }
 }
 
+export const CONSENT_KEY = 'tatuape-consent-interacoes-v1';
+export const LEAD_EMAIL_KEY = 'tatuape-lead-email-v1';
+
+export function consentDecidido(): boolean {
+  try {
+    const v = localStorage.getItem(CONSENT_KEY);
+    return v === 'sim' || v === 'nao';
+  } catch {
+    return false;
+  }
+}
+
+export function registrarConsentimento(permitiu: boolean) {
+  try {
+    localStorage.setItem(CONSENT_KEY, permitiu ? 'sim' : 'nao');
+  } catch {
+    // sem localStorage: vale só nesta visita
+  }
+  window.dispatchEvent(
+    new CustomEvent('tatuape:consentimento', { detail: { permitiu } }),
+  );
+}
+
+/**
+ * Consentimento de gravação de interações (Julio, 2026-12-19 19:56):
+ * pergunta clara, sem juridiquês. Sem consentimento, nenhuma
+ * interação é registrada — só o áudio toca normal.
+ */
+export function ConsentStep({ onDone }: { onDone: () => void }) {
+  const escolher = (permitiu: boolean) => {
+    registrarConsentimento(permitiu);
+    onDone();
+  };
+  return (
+    <div data-testid="consent-step" className="text-center">
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-rock-red/50 bg-rock-red/15 shadow-glow">
+        <Check className="h-8 w-8 text-rock-red" />
+      </span>
+      <h3 className="mt-4 font-display text-2xl uppercase tracking-wide text-white">
+        Posso registrar suas interações?
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-white/70">
+        Permitir que a Rádio Tatuapé FM registre suas interações neste site
+        (tempo ouvindo, música tocando, cliques e rolagem) para melhorar a
+        programação? Nada além disso é coletado, e você pode mudar de ideia
+        quando quiser.
+      </p>
+      <div className="mt-6 flex flex-col gap-3">
+        <button
+          onClick={() => escolher(true)}
+          className="btn-rock-primary w-full"
+          data-testid="consent-permitir"
+        >
+          Permitir
+        </button>
+        <button
+          onClick={() => escolher(false)}
+          className="w-full rounded-xl border border-white/15 px-4 py-3 font-condensed text-base uppercase tracking-wider text-white/80 transition hover:border-white/40 hover:text-white"
+          data-testid="consent-negar"
+        >
+          Não permitir
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function LeadCaptureStep({ onDone }: { onDone: () => void }) {
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -58,6 +125,11 @@ export default function LeadCaptureStep({ onDone }: { onDone: () => void }) {
       });
       if (!res.ok) throw new Error('falha');
       marcarVisto();
+      try {
+        localStorage.setItem(LEAD_EMAIL_KEY, email.trim().toLowerCase());
+      } catch {
+        // vínculo do lead é opcional
+      }
       setEnviado(true);
     } catch {
       setErro(
