@@ -150,8 +150,9 @@
   }
   function start(){
     userStarted=true; startAt=Date.now(); lastAhead=0; lastAheadT=startAt; rate=0;
+    player.muted=false; player.volume=1;
     tryPlay();
-    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Preparando o som<span class="dots"></span>'; fullscreen();
+    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Preparando o som<span class="dots"></span>';
   }
   function toggle(){
     if(playing){ player.pause(); playing=false; userStarted=false; btn.innerHTML='▶ OUVIR AGORA'; status.innerHTML='Pausado'; }
@@ -184,6 +185,7 @@
       etaEl.innerHTML='<span id="hour">⏳</span> Entrando no ar em ~'+eta+'s';
     }
     stateEl.innerHTML='rede '+player.networkState+' · pronto '+player.readyState+' · '+(player.paused?'pausado':'tocando')+(player.error?' · erro '+player.error.code:'');
+    if(userStarted) log('tempo '+player.currentTime.toFixed(1)+'s · volume '+Math.round(player.volume*100)+'%'+(player.muted?' MUDO':''));
   },1000);
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
