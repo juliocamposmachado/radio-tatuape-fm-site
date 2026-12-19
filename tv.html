@@ -28,6 +28,8 @@
   #logbox b{color:#ffd54a}
   #fixbox{position:fixed;right:12px;bottom:12px;width:460px;max-width:44vw;background:rgba(20,40,20,0.78);border:1px solid #3f7a4a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;line-height:1.45;color:#c9ffd0;text-align:left;z-index:99}
   #fixbox b{color:#7dff8a}
+  #healthbox{position:fixed;left:12px;top:12px;width:360px;max-width:40vw;background:rgba(10,20,40,0.78);border:1px solid #4a6aa8;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;line-height:1.5;color:#cfe6ff;text-align:left;z-index:99}
+  #healthbox b{color:#6ab0ff}
   .dots:after{content:'';-webkit-animation:dots 1.2s steps(4) infinite;animation:dots 1.2s steps(4) infinite}
   @-webkit-keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
   @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
@@ -48,6 +50,7 @@
   <div id="btn">▶ OUVIR AGORA</div>
   <div class="hint">Aperte OK no controle para tocar / pausar</div>
   <div id="netinfo"></div>
+  <div id="healthbox"><b>SAÚDE DA ABA</b><div id="healthlines">iniciando…</div></div>
   <div id="fixbox"><b>CORREÇÕES AUTOMÁTICAS</b><div id="fixlines"></div></div>
   <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
 </div>
@@ -77,6 +80,20 @@
     log('correcao: '+msg);
   }
   log('pagina carregada');
+  // saude da aba: batimento, travamentos, fps, memoria
+  var healthEl=document.getElementById('healthlines');
+  var hb=0, hbLast=Date.now(), freezes=0, lastFreeze=0, frames=0, fps=0, fpsT=Date.now(), t0=Date.now();
+  (function raf(){ frames++; requestAnimationFrame(raf); })();
+  setInterval(function(){
+    var now=Date.now();
+    var gap=now-hbLast; hbLast=now; hb++;
+    if(gap>1500){ freezes++; lastFreeze=gap; log('ABA TRAVOU por '+(gap/1000).toFixed(1)+'s'); }
+    if(now-fpsT>=2000){ fps=Math.round(frames/((now-fpsT)/1000)); frames=0; fpsT=now; }
+    var mem='';
+    try{ if(performance && performance.memory) mem=' · mem '+Math.round(performance.memory.usedJSHeapSize/1048576)+' MB'; }catch(e){}
+    var up=Math.floor((now-t0)/1000);
+    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s<br>quadros '+fps+'/s · travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+mem+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
+  },500);
   log('fonte: '+playerSrc);
   ['loadstart','loadedmetadata','loadeddata','canplay','canplaythrough','playing','waiting','stalled','suspend','pause','ended','error','abort','emptied'].forEach(function(ev){
     player.addEventListener(ev,function(){
