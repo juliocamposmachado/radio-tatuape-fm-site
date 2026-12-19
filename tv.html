@@ -79,13 +79,21 @@
   btn.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); toggle(); };
   document.onclick=function(){ if(!playing) start(); };
   document.onkeydown=function(e){ if(!playing) start(); };
-  // se o audio cair sozinho depois que o usuario ligou, religa (com load novo)
+  // religa SO se travar de verdade: tempo parado por 15s ou erro (nunca durante buffer normal)
+  var lastTime=-1, stallCount=0;
   setInterval(function(){
-    if(userStarted && (player.paused || player.readyState<2)){
+    if(!userStarted) return;
+    if(player.error || player.networkState==3){
       try{ player.load(); }catch(e){}
-      tryPlay();
+      tryPlay(); stallCount=0; return;
     }
-  },6000);
+    if(player.paused){ tryPlay(); return; }
+    if(player.currentTime===lastTime){ stallCount++; } else { stallCount=0; lastTime=player.currentTime; }
+    if(stallCount>=3){ // 15s sem avancar
+      try{ player.load(); }catch(e){}
+      tryPlay(); stallCount=0;
+    }
+  },5000);
   // contagem regressiva estimada + estado sempre visivel
   setInterval(function(){
     var ahead=0;
