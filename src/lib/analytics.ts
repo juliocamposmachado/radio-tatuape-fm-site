@@ -57,14 +57,7 @@ export function iniciarAnalytics() {
       lead = '';
     }
     const corpo = JSON.stringify({ sessao, lead, eventos });
-    try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(ENDPOINT, new Blob([corpo], { type: 'application/json' }));
-        return;
-      }
-    } catch {
-      // cai para fetch
-    }
+    // fetch keepalive (sendBeacon com JSON se mostrou não confiável aqui)
     fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
