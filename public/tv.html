@@ -83,11 +83,12 @@
       log(ev+extra+' (pronto '+player.readyState+', rede '+player.networkState+')');
     });
   });
-  var lastBufLog=0;
+  var lastBufLog=0, maxBuf=0;
   player.addEventListener('progress',function(){
     var now=Date.now();
     if(now-lastBufLog>3000){ lastBufLog=now;
       var ahead=0; try{ if(player.buffered.length>0) ahead=player.buffered.end(player.buffered.length-1)-player.currentTime; }catch(e){}
+      if(ahead>maxBuf){ maxBuf=ahead; log('buffer maximo da TV ate agora: '+maxBuf.toFixed(1)+'s'); }
       log('progresso: buffer '+ahead.toFixed(1)+'s, tempo '+player.currentTime.toFixed(1)+'s');
     }
   });
@@ -117,6 +118,12 @@
     }); }
   }
   function trocarFonte(){
+    if(location.protocol!=='http:'){
+      fix('reconectando na fonte direta (a que transmite)');
+      try{ player.load(); }catch(e){}
+      setTimeout(function(){ if(userStarted) tryPlay(); },900);
+      return;
+    }
     if(fonteAtual==='local'){ fonteAtual='direto'; player.src=SRC_DIRETO; fix('trocando fonte: local -> direto (servidor da radio)'); }
     else { fonteAtual='local'; player.src=SRC_LOCAL; fix('trocando fonte: direto -> local (notebook)'); }
     try{ player.load(); }catch(e){}
@@ -142,7 +149,7 @@
     if(player.networkState==3 && player.readyState==0){ fix('sem fonte -> trocando fonte'); trocarFonte(); stallCount=0; return; }
     if(player.paused){ tryPlay(); return; }
     if(player.currentTime===lastTime){ stallCount++; } else { stallCount=0; lastTime=player.currentTime; }
-    if(stallCount>=3){ fix('travou 15s sem avancar -> trocando fonte'); trocarFonte(); stallCount=0; }
+    if(stallCount>=4){ fix('travou 20s sem avancar -> trocando fonte'); trocarFonte(); stallCount=0; }
   },5000);
   // contagem regressiva estimada + estado sempre visivel
   setInterval(function(){
@@ -169,7 +176,7 @@
         ahead=player.buffered.end(player.buffered.length-1)-player.currentTime;
       }
     }catch(e){}
-    var pct=Math.min(100, Math.round(ahead/10*100));
+    var pct=Math.min(100, Math.round(ahead/6*100));
     buffill.style.width=pct+'%';
     buftxt.innerHTML='Buffer: '+pct+'% ('+ahead.toFixed(1)+'s)';
     if(playing && ahead>2) status.innerHTML='Tocando ao vivo';
