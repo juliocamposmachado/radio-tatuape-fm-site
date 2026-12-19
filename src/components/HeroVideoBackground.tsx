@@ -902,7 +902,9 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             ...frameStyle,
             transform: `translate(-50%, -50%) scale(${recolhido ? 1 : 1.06})`,
             opacity: isPlaying ? 1 : 0,
-            transition: 'opacity 900ms ease',
+            transition: isPlaying
+              ? 'opacity 700ms ease 450ms'
+              : 'opacity 300ms ease',
           }}
         >
           <div ref={hostRef} className="h-full w-full" />
@@ -948,7 +950,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
             style={{
               opacity: bumperActive && !isPlaying ? 0.92 : 0,
-              transition: 'opacity 700ms ease',
+              transition: 'opacity 400ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
               maskImage:
