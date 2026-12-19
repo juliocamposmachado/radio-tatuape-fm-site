@@ -156,7 +156,7 @@
   }
   btn.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); toggle(); };
   document.onclick=function(){ if(!playing) start(); };
-  document.onkeydown=function(e){ if(!playing) start(); else if(!userStarted){ userStarted=true; playStartedAt=Date.now(); lastStallT=playStartedAt; } };
+  document.onkeydown=function(e){ if(!playing) start(); else if(!userStarted){ userStarted=true; playStartedAt=Date.now(); lastStallT=playStartedAt; } if(typeof tentarTelaCheia==='function') tentarTelaCheia(); };
   // religa SO se travar de verdade: tempo parado por 15s ou erro (nunca durante buffer normal)
   var stallCount=0, ultimoSom=-1;
   setInterval(function(){
@@ -220,7 +220,7 @@ function aprenderVida(vida){
 }
 function desligar(el){ el.onplaying=null; el.onerror=null; el.onprogress=null; el.ontimeupdate=null; el.onwaiting=null; el.oncanplay=null; el.onstalled=null; }
 function ligarReserva(el){
-  el.onplaying=function(){ if(this!==reserva) return; reservaPronta=true; log('IA buffer: reserva pronta'); };
+  el.onplaying=function(){ if(this!==reserva) return; reservaPronta=true; log('IA buffer: reserva pronta'); if(userStarted && (player.paused || player.readyState<3)) trocarParaReserva('reserva assumiu (player sem som)', true); };
   el.onerror=function(){ if(this!==reserva) return; reservaPronta=false; falhasReserva++;
     if(!reservaSemCache){ reservaSemCache=true; log('IA buffer: reserva com ?r= falhou, tentando sem parametro'); }
     log('IA buffer: reserva falhou (#'+falhasReserva+')'); };
@@ -252,7 +252,9 @@ function trocarParaReserva(motivo, morteReal){
   return true;
 }
 setInterval(function(){
-  if(!userStarted || player.paused || !playerNasceu) return;
+  if(!userStarted || !playerNasceu) return;
+  if(reservaPronta && (player.paused || player.readyState<3)){ trocarParaReserva('reserva assumiu (player sem som)', true); return; }
+  if(player.paused) return;
   var idade=Math.floor((Date.now()-playerNasceu)/1000);
   if(idade>=trocaProgramada-20 && !reservaPronta){
     if(reserva.paused) aquecerReserva();
