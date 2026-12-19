@@ -46,7 +46,7 @@
   function upd(){
     var x=new XMLHttpRequest();
     x.open('GET','https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status',true);
-    x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.title) track.innerHTML='♪ '+d.title; }catch(e){} } };
+    x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+d.currentSong; }catch(e){} } };
     x.send();
   }
   upd(); setInterval(upd,20000);
