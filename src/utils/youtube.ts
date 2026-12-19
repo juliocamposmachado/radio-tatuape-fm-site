@@ -359,6 +359,19 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
         }
         return toInfo(tr);
       }
+      // Catálogo com artista vazio (entrada só-título): casa pelo
+      // título-base + marcadores de versão, sem exigir o artista.
+      for (const tr of tracks) {
+        if ((tr.artist || '').trim()) continue;
+        if (baseTitle(tr.title || '') !== wantBase) continue;
+        if (markers.size > 0) {
+          const trTokens = new Set(tokens(tr.title || ''));
+          if (![...markers].some((m) => trTokens.has(m))) continue;
+        } else if (liveCityMarkers(tr.title || '').size > 0) {
+          continue;
+        }
+        return toInfo(tr);
+      }
       for (const tr of tracks) {
         if (
           tokenRatio(artist, tr.artist || '') >= 0.6 &&
