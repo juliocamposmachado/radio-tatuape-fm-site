@@ -111,7 +111,7 @@
       log('play() recusado: '+nome);
       if(nome==='AbortError'){
         fix('AbortError -> play() de novo sem load()');
-        setTimeout(function(){ if(userStarted && player.paused) tryPlay(); },900);
+        setTimeout(function(){ if(userStarted && player.paused) tryPlay(); },3000);
       } else {
         status.innerHTML='Toque bloqueado ('+nome+') — tentando de novo…';
       }
@@ -145,11 +145,11 @@
   var lastTime=-1, stallCount=0;
   setInterval(function(){
     if(!userStarted) return;
-    if(player.error){ fix('erro '+player.error.code+' -> trocando fonte'); trocarFonte(); stallCount=0; return; }
-    if(player.networkState==3 && player.readyState==0){ fix('sem fonte -> trocando fonte'); trocarFonte(); stallCount=0; return; }
+    if(player.error){ fix('erro '+player.error.code+' -> reconectando'); trocarFonte(); stallCount=0; return; }
     if(player.paused){ tryPlay(); return; }
     if(player.currentTime===lastTime){ stallCount++; } else { stallCount=0; lastTime=player.currentTime; }
-    if(stallCount>=4){ fix('travou 20s sem avancar -> trocando fonte'); trocarFonte(); stallCount=0; }
+    if(stallCount===6){ fix('buffer lento: aguardando sem interferir (a TV enche devagar)'); }
+    if(stallCount>=12){ fix('60s sem avancar -> reconectando uma vez'); trocarFonte(); stallCount=0; }
   },5000);
   // contagem regressiva estimada + estado sempre visivel
   setInterval(function(){
