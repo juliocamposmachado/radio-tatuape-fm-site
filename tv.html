@@ -14,6 +14,9 @@
   #status{font-size:20px;color:#8fa3bd}
   #btn{display:inline-block;margin-top:30px;padding:22px 54px;font-size:30px;background:#e63946;color:#fff;border-radius:60px;cursor:pointer}
   .hint{margin-top:22px;font-size:18px;color:#8fa3bd}
+  #bufwrap{width:520px;max-width:70vw;height:14px;background:#22304a;border-radius:8px;margin:16px auto 0;overflow:hidden}
+  #buffill{height:100%;width:0%;background:#ffd54a;border-radius:8px}
+  #buftxt{font-size:16px;color:#8fa3bd;margin-top:6px}
 </style>
 </head>
 <body>
@@ -23,6 +26,8 @@
   <div class="sub">Rock 24 horas · criada por Julio Cesar Campos Machado</div>
   <div id="track">Carregando programação…</div>
   <div id="status">Preparando o som…</div>
+  <div id="bufwrap"><div id="buffill"></div></div>
+  <div id="buftxt">Buffer: 0%</div>
   <div id="btn">▶ OUVIR AGORA</div>
   <div class="hint">Aperte OK no controle para tocar / pausar</div>
 </div>
@@ -55,7 +60,24 @@
   setInterval(function(){ if(userStarted && player.paused){ player.play(); } },5000);
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
-  player.oncanplay=function(){ status.innerHTML='Áudio pronto — aperte OK'; };
+  var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
+  function updBuf(){
+    var ahead=0;
+    try{
+      if(player.buffered && player.buffered.length>0){
+        ahead=player.buffered.end(player.buffered.length-1)-player.currentTime;
+      }
+    }catch(e){}
+    var pct=Math.min(100, Math.round(ahead/10*100));
+    buffill.style.width=pct+'%';
+    buftxt.innerHTML='Buffer: '+pct+'% ('+ahead.toFixed(1)+'s)';
+    if(playing && ahead>2) status.innerHTML='Tocando ao vivo';
+    else if(playing) status.innerHTML='Carregando áudio…';
+  }
+  player.onprogress=updBuf;
+  player.ontimeupdate=updBuf;
+  player.onwaiting=updBuf;
+  player.oncanplay=function(){ updBuf(); if(!playing) status.innerHTML='Áudio pronto — aperte OK'; };
   player.onstalled=function(){ status.innerHTML='Carregando áudio…'; };
   setInterval(function(){ if(!playing) status.innerHTML='Estado: rede '+player.networkState+' · pronto '+player.readyState+(player.error?' · erro '+player.error.code:''); },4000);
   // tenta tocar sozinho; se o navegador bloquear, o OK do controle resolve
