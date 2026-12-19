@@ -25,6 +25,8 @@
   #netinfo{font-size:14px;color:#5f738f;margin-top:14px}
   #logbox{position:fixed;left:12px;bottom:12px;width:460px;max-width:44vw;background:rgba(0,0,0,0.72);border:1px solid #35507a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;line-height:1.45;color:#bfe3ff;text-align:left;z-index:99}
   #logbox b{color:#ffd54a}
+  #fixbox{position:fixed;left:12px;bottom:252px;width:460px;max-width:44vw;background:rgba(20,40,20,0.78);border:1px solid #3f7a4a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;line-height:1.45;color:#c9ffd0;text-align:left;z-index:99}
+  #fixbox b{color:#7dff8a}
   .dots:after{content:'';-webkit-animation:dots 1.2s steps(4) infinite;animation:dots 1.2s steps(4) infinite}
   @-webkit-keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
   @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
@@ -44,11 +46,15 @@
   <div id="btn">▶ OUVIR AGORA</div>
   <div class="hint">Aperte OK no controle para tocar / pausar</div>
   <div id="netinfo"></div>
+  <div id="fixbox"><b>CORREÇÕES AUTOMÁTICAS</b><div id="fixlines"></div></div>
   <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
 </div>
 <audio id="player" preload="auto"></audio>
 <script>
-  var playerSrc = (location.protocol==='http:') ? 'tatuape.mp3' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
+  var SRC_LOCAL='tatuape.mp3';
+  var SRC_DIRETO='https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
+  var playerSrc = (location.protocol==='http:') ? SRC_LOCAL : SRC_DIRETO;
+  var fonteAtual=(location.protocol==='http:')?'local':'direto';
   document.getElementById('player').src = playerSrc;
   var statusApi = (location.protocol==='http:') ? 'api/radio-status' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
 </script>
@@ -60,6 +66,13 @@
     logArr.push(tstamp()+' '+msg);
     if(logArr.length>12) logArr.shift();
     loglines.innerHTML=logArr.join('<br>');
+  }
+  var fixlines=document.getElementById('fixlines'), fixArr=[];
+  function fix(msg){
+    fixArr.push(tstamp()+' '+msg);
+    if(fixArr.length>6) fixArr.shift();
+    fixlines.innerHTML=fixArr.join('<br>');
+    log('correcao: '+msg);
   }
   log('pagina carregada');
   log('fonte: '+playerSrc);
@@ -92,7 +105,22 @@
   var startAt=0, lastAhead=0, lastAheadT=0, rate=0;
   function tryPlay(){
     var p=player.play();
-    if(p && p.catch){ p.then(function(){ log('play() aceito'); }).catch(function(err){ log('play() recusado: '+(err&&err.name?err.name:'erro')); status.innerHTML='Toque bloqueado ('+(err&&err.name?err.name:'erro')+') — tentando de novo…'; }); }
+    if(p && p.catch){ p.then(function(){ log('play() aceito'); }).catch(function(err){
+      var nome=(err&&err.name?err.name:'erro');
+      log('play() recusado: '+nome);
+      if(nome==='AbortError'){
+        fix('AbortError -> play() de novo sem load()');
+        setTimeout(function(){ if(userStarted && player.paused) tryPlay(); },900);
+      } else {
+        status.innerHTML='Toque bloqueado ('+nome+') — tentando de novo…';
+      }
+    }); }
+  }
+  function trocarFonte(){
+    if(fonteAtual==='local'){ fonteAtual='direto'; player.src=SRC_DIRETO; fix('trocando fonte: local -> direto (servidor da radio)'); }
+    else { fonteAtual='local'; player.src=SRC_LOCAL; fix('trocando fonte: direto -> local (notebook)'); }
+    try{ player.load(); }catch(e){}
+    setTimeout(function(){ if(userStarted) tryPlay(); },700);
   }
   function start(){
     userStarted=true; startAt=Date.now(); lastAhead=0; lastAheadT=startAt; rate=0;
@@ -110,16 +138,11 @@
   var lastTime=-1, stallCount=0;
   setInterval(function(){
     if(!userStarted) return;
-    if(player.error || player.networkState==3){ log('erro/sem fonte -> recarregando');
-      try{ player.load(); }catch(e){}
-      tryPlay(); stallCount=0; return;
-    }
+    if(player.error){ fix('erro '+player.error.code+' -> trocando fonte'); trocarFonte(); stallCount=0; return; }
+    if(player.networkState==3 && player.readyState==0){ fix('sem fonte -> trocando fonte'); trocarFonte(); stallCount=0; return; }
     if(player.paused){ tryPlay(); return; }
     if(player.currentTime===lastTime){ stallCount++; } else { stallCount=0; lastTime=player.currentTime; }
-    if(stallCount>=3){ log('travou 15s -> recarregando stream'); // 15s sem avancar
-      try{ player.load(); }catch(e){}
-      tryPlay(); stallCount=0;
-    }
+    if(stallCount>=3){ fix('travou 15s sem avancar -> trocando fonte'); trocarFonte(); stallCount=0; }
   },5000);
   // contagem regressiva estimada + estado sempre visivel
   setInterval(function(){
@@ -136,7 +159,7 @@
     }
     stateEl.innerHTML='rede '+player.networkState+' · pronto '+player.readyState+' · '+(player.paused?'pausado':'tocando')+(player.error?' · erro '+player.error.code:'');
   },1000);
-  player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; };
+  player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
   var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
   function updBuf(){
