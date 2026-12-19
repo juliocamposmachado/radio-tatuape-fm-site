@@ -527,13 +527,13 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         rel: 0,
         enablejsapi: 1,
         origin: window.location.origin,
-        vq: 'small',
+        vq: 'medium',
       },
       events: {
         onReady: (event) => {
           setPlayerReady(true);
           event.target.mute();
-          event.target.setPlaybackQuality('small');
+          event.target.setPlaybackQuality('medium');
           const iframe = event.target.getIframe();
           iframe.setAttribute('tabindex', '-1');
           iframe.setAttribute('aria-hidden', 'true');
@@ -572,7 +572,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             setIsPlaying(true);
             clearLoadTimeout();
             event.target.mute();
-            event.target.setPlaybackQuality('small');
+            event.target.setPlaybackQuality('medium');
             // Nasceu na batida? Se o desvio já é < 0,6s, trava o sync
             // e a transição transparente sai.
             try {
@@ -899,6 +899,19 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         >
           <div ref={hostRef} className="h-full w-full" />
         </div>
+        {/* Malha sobre o clipe (Julio, 2026-12-19): qualidade menor
+            (360p) + malha de pontos disfarca a pixelacao, da textura
+            de tela e economiza CPU/banda no notebook. */}
+        <div
+          className="absolute inset-0"
+          style={{
+            opacity: isPlaying ? 1 : 0,
+            transition: 'opacity 900ms ease',
+            backgroundImage:
+              'radial-gradient(rgba(0,0,0,0.34) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 3px)',
+            backgroundSize: '4px 4px, 100% 3px',
+          }}
+        />
         {/* Transição sincronizando: bumper Fire Blast POR CIMA do vídeo
             com transparência enquanto o sync por ritmo trava; travado,
             sai com fade. Pulso breve (0,45) cobre correções de deriva. */}
