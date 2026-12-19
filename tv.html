@@ -38,13 +38,21 @@
       else if(el.webkitRequestFullScreen) el.webkitRequestFullScreen();
     }catch(e){}
   }
-  function toggle(){
-    if(playing){ player.pause(); playing=false; btn.innerHTML='▶ OUVIR AGORA'; status.innerHTML='Pausado'; }
-    else { player.play(); playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fullscreen(); }
+  var userStarted=false;
+  function start(){
+    userStarted=true;
+    var p=player.play();
+    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fullscreen();
   }
-  btn.onclick=toggle;
-  document.onclick=toggle;
-  document.onkeydown=function(e){ toggle(); };
+  function toggle(){
+    if(playing){ player.pause(); playing=false; userStarted=false; btn.innerHTML='▶ OUVIR AGORA'; status.innerHTML='Pausado'; }
+    else { start(); }
+  }
+  btn.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); toggle(); };
+  document.onclick=function(){ if(!playing) start(); };
+  document.onkeydown=function(e){ if(!playing) start(); };
+  // se o audio cair sozinho depois que o usuario ligou, religa
+  setInterval(function(){ if(userStarted && player.paused){ player.play(); } },5000);
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
   player.oncanplay=function(){ status.innerHTML='Áudio pronto — aperte OK'; };
