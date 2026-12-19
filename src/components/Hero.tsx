@@ -84,8 +84,8 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         className="pointer-events-none absolute inset-0 lg:hidden"
         style={{
           backgroundImage:
-            'radial-gradient(rgba(0,0,0,0.20) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 5px)',
-          backgroundSize: '5px 5px, 100% 5px',
+            'radial-gradient(rgba(0,0,0,0.10) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.02) 0 1px, transparent 1px 6px)',
+          backgroundSize: '6px 6px, 100% 6px',
         }}
         aria-hidden="true"
       />

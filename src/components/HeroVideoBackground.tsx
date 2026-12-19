@@ -195,6 +195,10 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   // Grade de batidas do clipe (marcadores de ritmo medidos na VM).
   const ritmoRef = useRef({ bpm: 0, fase: 0 });
   const syncLockedRef = useRef(false);
+  // Depois de um seek, o player leva um tempo para assentar: sem esta
+  // pausa o vigia mede o desvio no meio do seek e busca de novo a cada
+  // segundo (tempestade de seeks que nunca trava em maquina lenta).
+  const seekCooldownUntilRef = useRef(0);
   const bumperSinceRef = useRef(0);
 
   // Encaixa um instante do clipe na batida mais próxima da grade.
@@ -843,7 +847,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         const drift = Math.abs(current - expectedInVideo);
         setSyncDriftMs(Math.round(drift * 1000));
         const limite = syncLockedRef.current ? 3 : 0.6;
-        if (drift > limite) {
+        if (drift > limite && Date.now() >= seekCooldownUntilRef.current) {
           // Correção sob a transição transparente (pulso breve).
           if (syncLockedRef.current) {
             syncLockedRef.current = false;
@@ -852,6 +856,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             window.setTimeout(() => setSyncPulse(false), 900);
           }
           player.seekTo(expectedInVideo, true);
+          seekCooldownUntilRef.current = Date.now() + 2500;
         } else if (!syncLockedRef.current && drift <= 0.6) {
           syncLockedRef.current = true;
           setSyncLocked(true);
@@ -1020,8 +1025,8 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             opacity: isPlaying ? 1 : 0,
             transition: 'opacity 900ms ease',
             backgroundImage:
-              'radial-gradient(rgba(0,0,0,0.20) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 5px)',
-            backgroundSize: '5px 5px, 100% 5px',
+              'radial-gradient(rgba(0,0,0,0.10) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.02) 0 1px, transparent 1px 6px)',
+            backgroundSize: '6px 6px, 100% 6px',
           }}
         />
         {/* Transição sincronizando: bumper Fire Blast POR CIMA do vídeo
