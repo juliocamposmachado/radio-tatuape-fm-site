@@ -17,6 +17,7 @@
   #bufwrap{width:520px;max-width:70vw;height:14px;background:#22304a;border-radius:8px;margin:16px auto 0;overflow:hidden}
   #buffill{height:100%;width:0%;background:#ffd54a;border-radius:8px}
   #buftxt{font-size:16px;color:#8fa3bd;margin-top:6px}
+  #bufclock{font-size:26px;color:#ffd54a;margin-top:8px}
   #eta{font-size:30px;color:#ffd54a;margin-top:10px;min-height:38px}
   #hour{display:inline-block;font-size:34px;-webkit-animation:flip 2s linear infinite;animation:flip 2s linear infinite}
   @-webkit-keyframes flip{0%{-webkit-transform:rotate(0deg)}50%{-webkit-transform:rotate(180deg)}100%{-webkit-transform:rotate(360deg)}}
@@ -41,6 +42,7 @@
   <div id="status">Preparando o som…</div>
   <div id="bufwrap"><div id="buffill"></div></div>
   <div id="buftxt">Buffer: 0%</div>
+  <div id="bufclock">⏱ buffer: 0.0s · 0 KB</div>
   <div id="eta"></div>
   <div id="state"></div>
   <div id="btn">▶ OUVIR AGORA</div>
@@ -49,13 +51,13 @@
   <div id="fixbox"><b>CORREÇÕES AUTOMÁTICAS</b><div id="fixlines"></div></div>
   <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
 </div>
-<audio id="player" preload="auto"></audio>
+<audio id="player" src="https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3" preload="auto"></audio>
 <script>
   var SRC_LOCAL='tatuape.mp3';
   var SRC_DIRETO='https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
-  var playerSrc = (location.protocol==='http:') ? SRC_LOCAL : SRC_DIRETO;
-  var fonteAtual=(location.protocol==='http:')?'local':'direto';
-  document.getElementById('player').src = playerSrc;
+  var fonteAtual='direto';
+  var playerSrc=SRC_DIRETO;
+  if(location.protocol==='http:'){ fonteAtual='local'; playerSrc=SRC_LOCAL; document.getElementById('player').src=SRC_LOCAL; }
   var statusApi = (location.protocol==='http:') ? 'api/radio-status' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
 </script>
 <script>
@@ -179,6 +181,8 @@
     var pct=Math.min(100, Math.round(ahead/6*100));
     buffill.style.width=pct+'%';
     buftxt.innerHTML='Buffer: '+pct+'% ('+ahead.toFixed(1)+'s)';
+    var kb=Math.round(ahead*8); // 64 kbps = 8 KB/s
+    document.getElementById('bufclock').innerHTML='⏱ buffer: '+ahead.toFixed(1)+'s · '+kb+' KB guardados · max '+maxBuf.toFixed(1)+'s';
     if(playing && ahead>2) status.innerHTML='Tocando ao vivo';
     else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
   }
