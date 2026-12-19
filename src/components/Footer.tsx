@@ -1,5 +1,6 @@
 import { Radio, MapPin } from 'lucide-react';
 import { RADIO, NAV_LINKS } from '@/data/site';
+import AgradecimentoMeta from './AgradecimentoMeta';
 
 export default function Footer() {
   function handleNav(href: string) {
@@ -72,6 +73,9 @@ export default function Footer() {
             </div>
           </div>
         </div>
+
+        {/* Agradecimento à Meta + código do Julio (temporário — ver AgradecimentoMeta.tsx) */}
+        <AgradecimentoMeta />
 
         <div className="mt-12 border-t border-white/10 pt-6 text-center">
           <p className="text-sm text-white/50">
