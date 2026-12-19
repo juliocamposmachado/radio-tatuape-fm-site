@@ -102,7 +102,7 @@
       log(ev+extra+' (pronto '+player.readyState+', rede '+player.networkState+')');
     });
   });
-  var lastBufLog=0, maxBuf=0;
+  var lastBufLog=0, maxBuf=0, stalls=0, lastStallT=Date.now();
   player.addEventListener('progress',function(){
     var now=Date.now();
     if(now-lastBufLog>3000){ lastBufLog=now;
@@ -191,19 +191,17 @@
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
   var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
-  function updBuf(){
-    var ahead=0;
-    try{
-      if(player.buffered && player.buffered.length>0){
-        ahead=player.buffered.end(player.buffered.length-1)-player.currentTime;
-      }
-    }catch(e){}
-    var pct=Math.min(100, Math.round(ahead/6*100));
+  function updateBuffer(){
+    // A TV (Tizen) nao reporta o buffer interno (vem sempre 0): medimos o que ela emite:
+    // tempo tocando sem engasgar, numero de engasgadas e tempo de som.
+    var now=Date.now();
+    var semParar=(userStarted && !player.paused)?Math.floor((now-lastStallT)/1000):0;
+    var pct=Math.min(100, Math.round(semParar/30*100));
     buffill.style.width=pct+'%';
-    buftxt.innerHTML='Buffer: '+pct+'% ('+ahead.toFixed(1)+'s)';
-    var kb=Math.round(ahead*8); // 64 kbps = 8 KB/s
-    document.getElementById('bufclock').innerHTML='⏱ buffer: '+ahead.toFixed(1)+'s · '+kb+' KB guardados · max '+maxBuf.toFixed(1)+'s';
-    if(playing && ahead>2) status.innerHTML='Tocando ao vivo';
+    buftxt.innerHTML='Estabilidade: '+pct+'% — tocando ha '+semParar+'s sem engasgar';
+    document.getElementById('bufclock').innerHTML='⏱ tempo de som: '+player.currentTime.toFixed(0)+'s · engasgadas: '+stalls+' · ultima ha '+semParar+'s';
+    if(userStarted && !player.paused && player.readyState>=3) status.innerHTML='Tocando ao vivo';
+  }
     else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
   }
   player.onprogress=updBuf;
@@ -217,7 +215,7 @@
   function upd(){
     var x=new XMLHttpRequest();
     x.open('GET',statusApi,true);
-    x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+d.currentSong; }catch(e){} } };
+    x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+corrigirTexto(d.currentSong); }catch(e){} } };
     x.send();
   }
   upd(); setInterval(upd,20000);
