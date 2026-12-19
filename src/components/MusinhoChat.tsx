@@ -39,6 +39,13 @@ function sessaoId() {
 
 export default function MusinhoChat() {
   const [aberto, setAberto] = useState(false);
+
+  // Entrada pela barra lateral / menu mobile (Julio, 2026-12-19 19:23).
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    window.addEventListener('musinho:abrir-chat', abrir);
+    return () => window.removeEventListener('musinho:abrir-chat', abrir);
+  }, []);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [texto, setTexto] = useState('');
   const [digitando, setDigitando] = useState(false);

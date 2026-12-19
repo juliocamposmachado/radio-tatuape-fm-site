@@ -95,6 +95,22 @@ export default function Header({ onListenLive }: HeaderProps) {
               </button>
             ))}             <Link to="/aovivo" onClick={() => setOpen(false)} className="flex items-center gap-2 border-b border-white/5 py-4 font-condensed text-base font-semibold uppercase tracking-wider text-rock-red-bright"><span className="h-2 w-2 animate-pulse rounded-full bg-rock-red" />AO VIVO</Link><button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button><button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>             <button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button>             <button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>          <Link to="/aovivo" className="nav-link flex items-center gap-1.5 py-2 font-semibold text-rock-red-bright"><span className="h-2 w-2 animate-pulse rounded-full bg-rock-red" />AO VIVO</Link><button onClick={() => handleNav('#noticias')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">NOTÍCIAS</button><button onClick={() => handleNav('#equipe')} className="nav-link border-b border-white/5 py-4 text-left font-condensed text-base uppercase tracking-wider text-white/80 lg:border-b-0 lg:py-2">EQUIPE</button>
             <InstallAppButton className="mt-4 w-full justify-center" />
+            {/* Chat do DJ Musinho (Julio, 2026-12-19 19:23) */}
+            <button
+              onClick={() => {
+                setOpen(false);
+                window.dispatchEvent(new CustomEvent('musinho:abrir-chat'));
+              }}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-condensed text-base font-semibold uppercase tracking-wider text-white transition hover:bg-emerald-500"
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}musinho-avatar.jpg`}
+                alt=""
+                className="h-6 w-6 rounded-full object-cover"
+                loading="lazy"
+              />
+              Falar com o DJ Musinho
+            </button>
             <button
               onClick={() => {
                 setOpen(false);

@@ -38,7 +38,19 @@ function ChatDeferred() {
   const [pronto, setPronto] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setPronto(true), 2500);
-    return () => window.clearTimeout(id);
+    // Clique na barra lateral/menu antes do idle: monta já e reabre.
+    const abrirJa = () => {
+      setPronto(true);
+      window.setTimeout(
+        () => window.dispatchEvent(new CustomEvent('musinho:abrir-chat')),
+        700,
+      );
+    };
+    window.addEventListener('musinho:abrir-chat', abrirJa);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('musinho:abrir-chat', abrirJa);
+    };
   }, []);
   if (!pronto) return null;
   return (
