@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
+import { NatalGorroLogo } from './NatalDecor';
 
 /**
  * Logo animado da rádio no fundo do hero: o disco do logo original com
@@ -76,6 +77,10 @@ export default function AnimatedLogo() {
             opacity: 0.85,
           }}
         />
+        {/* Gorro de Natal no canto do disco (sazonal — NatalDecor.tsx).
+            Fica dentro do container z-0: quando o clipe cobre o logo,
+            o gorro some junto, nunca sobre o clipe. */}
+        <NatalGorroLogo />
         {/* Disco do logo original */}
         <div ref={discRef} className="absolute inset-0 will-change-transform">
           <img

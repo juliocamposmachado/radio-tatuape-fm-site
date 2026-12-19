@@ -250,6 +250,54 @@ audio {
   }
 }
 
+/* Decoração de Natal (sazonal — NatalDecor.tsx, 2026-12-19):
+   luzinhas LED piscando em sequência e neve leve. Só opacity e
+   transform, sem custo de pintura pesado. */
+.natal-led {
+  animation: natalPisca 1.9s ease-in-out infinite;
+  will-change: opacity;
+}
+@keyframes natalPisca {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.natal-floco {
+  animation-name: natalCai;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+@keyframes natalCai {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  8% { opacity: 0.85; }
+  50% { transform: translate3d(14px, 52vh, 0); }
+  92% { opacity: 0.7; }
+  100% { transform: translate3d(-10px, 104vh, 0); opacity: 0; }
+}
+/* Celular: metade dos flocos, para manter leve com as chamas. */
+@media (max-width: 1023px) {
+  .natal-floco:nth-child(even) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .natal-led,
+  .natal-floco {
+    animation: none;
+  }
+  .natal-floco {
+    display: none;
+  }
+}
+html[data-radio-desktop-app="1"] .natal-led,
+html[data-radio-desktop-app="1"] .natal-floco {
+  animation: none;
+}
+html[data-radio-desktop-app="1"] .natal-floco {
+  display: none;
+}
+
 /* Dentro do aplicativo desktop (Electron sob Wine), os efeitos pesados
    de pintura (backdrop-blur, brilho com blur gigante, textura SVG com
    turbulencia, animacoes continuas) quebram a rasterizacao e a janela

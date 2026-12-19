@@ -6,6 +6,7 @@ import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import Equalizer from './Equalizer';
 import HeroVideoBackground from './HeroVideoBackground';
 import AnimatedLogo from './AnimatedLogo';
+import { NatalLuzinhas, NatalNeve, NatalSelinho } from './NatalDecor';
 
 interface HeroProps {
   onListenLive: () => void;
@@ -102,6 +103,12 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
       {/* Glow */}
       <div className="hero-veil pointer-events-none absolute left-1/2 top-1/3 z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rock-red/25 blur-[130px]" />
 
+      {/* Decoração de Natal (sazonal, aditiva — ver NatalDecor.tsx):
+          luzinhas LED no topo e neve leve, acima do véu e abaixo do
+          conteúdo, sem cobrir player nem texto. */}
+      <NatalLuzinhas />
+      <NatalNeve />
+
       {/* Recolher/mostrar o texto do hero: botão do olhinho no menu lateral
           (SideRail). A barra fixa do player nunca some. */}
       <div className="hero-content container-rock relative z-10 flex flex-col items-center text-center">
@@ -114,6 +121,8 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         <p className="hero-subtitle mt-4 font-condensed text-lg uppercase tracking-[0.3em] text-rock-gold animate-fadeUp sm:text-xl">
           Classic Rock • Hard Rock • Heavy Metal
         </p>
+
+        <NatalSelinho />
 
         <p className="hero-desc mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras
