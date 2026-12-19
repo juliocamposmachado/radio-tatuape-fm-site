@@ -257,6 +257,12 @@ export interface TrackInfo {
   ritmoBpm: number;
   ritmoFase: number;
   /**
+   * Padrão do site (Julio, 2026-12-19): só toca clipe que preenche a
+   * tela, não corta elementos, fica bom em baixa resolução e está
+   * sincronizado (offset medido < 0,6s). Fora do padrão → vídeo da casa.
+   */
+  padraoOk: boolean;
+  /**
    * Clipes comprovados errados para ESTA faixa (lista de não usar,
    * clipes-rejeitados.json na VM): nunca exibir de novo.
    */
@@ -285,7 +291,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, rejeitados: [] };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, padraoOk: false, rejeitados: [] };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -299,6 +305,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           video_offset?: number | null;
           ritmo_bpm?: number | null;
           ritmo_fase?: number | null;
+          padrao_ok?: boolean | null;
           clipes_rejeitados?: string[] | null;
         }>;
       };
@@ -318,6 +325,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           typeof tr.ritmo_fase === 'number' && Number.isFinite(tr.ritmo_fase)
             ? tr.ritmo_fase
             : 0,
+        padraoOk: tr.padrao_ok === true,
         rejeitados: Array.isArray(tr.clipes_rejeitados)
           ? tr.clipes_rejeitados.filter((x) => typeof x === 'string' && isValidVideoId(x))
           : [],
@@ -420,11 +428,20 @@ export function isValidVideoId(id: string): boolean {
  */
 export async function resolveExactClip(artist: string, title: string): Promise<string> {
   const info = await getTrackInfo(artist, title);
+  // Padrão do site (Julio, 2026-12-19): só entra clipe padrão — preenche
+  // a tela, sem corte, bom em baixa resolução e sincronizado. Mapa
+  // verificado à mão conta como padrão quando há ritmo medido (sync).
   const verified =
     CLIPES_VERIFICADOS[`${normalizeText(artist)}|${normalizeText(title)}`];
-  if (verified && isValidVideoId(verified) && !info.rejeitados.includes(verified)) {
+  if (
+    verified &&
+    isValidVideoId(verified) &&
+    !info.rejeitados.includes(verified) &&
+    (info.padraoOk || info.ritmoBpm > 0)
+  ) {
     return verified;
   }
+  if (!info.padraoOk) return '';
   return info.rejeitados.includes(info.videoId) ? '' : info.videoId;
 }
 
@@ -445,12 +462,14 @@ export async function findYouTubeVideo(
   const cleanTitle = (title || '').trim();
   if (!cleanArtist && !cleanTitle) return [];
 
-  // skipExact: a fila reserva (clipe exato recusado no embed, 101/150)
-  // precisa dos candidatos da busca, não do exato de novo.
+  // Padrão do site (Julio, 2026-12-19): clipe de busca não é clipe
+  // padrão (sem medição de tela/sync) — fora do padrão, o site exibe
+  // o vídeo da casa. Só o clipe exato padrão toca.
   if (!skipExact) {
     const exact = await resolveExactClip(cleanArtist, cleanTitle);
     if (exact) return [exact];
   }
+  return [];
 
   const cacheKey = `${cleanArtist}|${cleanTitle}|${version || ''}`.toLowerCase();
   const cached = videoCache.get(cacheKey);

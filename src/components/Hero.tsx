@@ -6,7 +6,18 @@ import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import Equalizer from './Equalizer';
 import HeroVideoBackground from './HeroVideoBackground';
 import AnimatedLogo from './AnimatedLogo';
-import { NatalLuzinhas, NatalNeve, NatalSelinho } from './NatalDecor';
+import React, { Suspense } from 'react';
+// Decoração de Natal sob demanda (calibração 18:37): chunk separado,
+// carrega depois do áudio/clipe.
+const NatalLuzinhas = React.lazy(() =>
+  import('./NatalDecor').then((m) => ({ default: m.NatalLuzinhas })),
+);
+const NatalNeve = React.lazy(() =>
+  import('./NatalDecor').then((m) => ({ default: m.NatalNeve })),
+);
+const NatalSelinho = React.lazy(() =>
+  import('./NatalDecor').then((m) => ({ default: m.NatalSelinho })),
+);
 
 interface HeroProps {
   onListenLive: () => void;
@@ -44,7 +55,11 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
   }
 
   return (
-    <section id="inicio" className={`hero-section relative flex min-h-svh items-start justify-center overflow-hidden bg-[#0a0a0a] pb-36 pt-24 sm:pt-28 ${recolhido ? 'hero-recolhido' : ''}`}>
+    <section id="inicio" className={`hero-section relative flex min-h-svh items-center justify-center overflow-hidden bg-[#0a0a0a] pb-36 pt-24 sm:pt-28 ${recolhido ? 'hero-recolhido' : ''}`}>
+      {/* Conteudo centrado opticamente na area do video (Julio,
+          2026-12-19 18:27): respiro em cima e embaixo, bloco no
+          centro — nada colado no topo. O pb maior que o pt deixa o
+          centro optico um pouco acima do centro geometrico. */}
       {/* Fundo: logo animado pulsando no ritmo da música da rádio.
           Entre as músicas ele segue vivo (respira devagar), sem
           interferir no áudio nem no clipe de fundo. */}
@@ -63,13 +78,14 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         aria-hidden="true"
       />
       {/* Malha quadriculada sobre as chamas: mesma tecnica do desktop
-          (disfarca a compressao e da textura de tela de rock) */}
+          (disfarca a compressao). Suavizada as 18:20 a pedido do Julio:
+          pontos 0,46->0,20, grade 3px->5px, scanlines 0,16->0,05. */}
       <div
         className="pointer-events-none absolute inset-0 lg:hidden"
         style={{
           backgroundImage:
-            'radial-gradient(rgba(0,0,0,0.46) 1px, transparent 1.3px), repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px)',
-          backgroundSize: '3px 3px, 100% 3px',
+            'radial-gradient(rgba(0,0,0,0.20) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 5px)',
+          backgroundSize: '5px 5px, 100% 5px',
         }}
         aria-hidden="true"
       />
@@ -83,16 +99,10 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
       {/* Brilho suave varrendo o fundo de tempos em tempos */}
       <div className="hero-shine pointer-events-none z-[2]" />
 
-      {/* Background wave animation */}
-      <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center opacity-15">
-        {Array.from({ length: 9 }).map((_, i) => (
-          <span
-            key={i}
-            className="mx-1 h-32 w-1.5 rounded-full bg-gradient-to-t from-rock-red/40 to-transparent animate-wave"
-            style={{ animationDelay: `${i * 0.2}s`, animationDuration: `${3 + (i % 4) * 0.5}s` }}
-          />
-        ))}
-      </div>
+      {/* (Removido em 2026-12-19 18:21 a pedido do Julio: a animacao de
+          barrinhas vermelhas no centro aparecia sobre o clipe como
+          "tracos vermelhos". Indicador de tocando ja existe na barra
+          fixa do player; sobre o video, nada.) */}
 
       {/* Véu escuro sobre o vídeo: mantém título, texto e botões legíveis.
           Com o texto recolhido, o véu clareia para o fundo/clipe aparecer. */}
@@ -106,8 +116,8 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
       {/* Decoração de Natal (sazonal, aditiva — ver NatalDecor.tsx):
           luzinhas LED no topo e neve leve, acima do véu e abaixo do
           conteúdo, sem cobrir player nem texto. */}
-      <NatalLuzinhas />
-      <NatalNeve />
+      <Suspense fallback={null}><NatalLuzinhas /></Suspense>
+      <Suspense fallback={null}><NatalNeve /></Suspense>
 
       {/* Recolher/mostrar o texto do hero: botão do olhinho no menu lateral
           (SideRail). A barra fixa do player nunca some. */}
@@ -122,7 +132,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
           Classic Rock • Hard Rock • Heavy Metal
         </p>
 
-        <NatalSelinho />
+        <Suspense fallback={null}><NatalSelinho /></Suspense>
 
         <p className="hero-desc mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras

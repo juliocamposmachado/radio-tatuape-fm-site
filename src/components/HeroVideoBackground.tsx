@@ -9,6 +9,33 @@ import {
   isDurationCompatible,
   resolveExactClip,
 } from '@/utils/youtube';
+import { CLIPES_VERIFICADOS } from '@/data/clipesVerificados';
+
+// Legendas do YouTube fora do clipe (Julio, 2026-12-19 18:22): a linha de
+// letra sobre o vídeo some — sobre o clipe, nada. A seção de letras do
+// site (LyricsPlayer) continua existindo fora da área do vídeo.
+function semLegendas(player: YT.Player) {
+  try {
+    player.unloadModule?.('captions');
+  } catch {
+    // módulo ainda não carregado
+  }
+  try {
+    player.setOption?.('captions', 'track', {});
+  } catch {
+    // sem faixa de legenda ativa
+  }
+}
+
+// Cards de fim de clipe: relacionados só de clipes aprovados (mapa
+// verificado à mão) — nada inventado.
+const RELACIONADOS = Object.entries(CLIPES_VERIFICADOS)
+  .filter(([chave], i, arr) => arr.findIndex(([, v]) => v === CLIPES_VERIFICADOS[chave]) === i)
+  .map(([chave, id]) => {
+    const [artista, titulo] = chave.split('|');
+    const bonito = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+    return { id, rotulo: `${bonito(artista)} — ${bonito(titulo)}` };
+  });
 
 interface NetworkInformationLike extends EventTarget {
   saveData?: boolean;
@@ -112,8 +139,43 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   const [syncLocked, setSyncLocked] = useState(false);
   const [syncPulse, setSyncPulse] = useState(false);
   const [syncDriftMs, setSyncDriftMs] = useState(-1);
+  // Cards de fim de clipe (Julio, 2026-12-19 18:22): aparecem no fim do
+  // clipe/transição de faixa e somem quando o próximo clipe começa.
+  const [showCards, setShowCards] = useState(false);
+  const cardsTimerRef = useRef<number | null>(null);
+  const cardsSinceRef = useRef(0);
+  const prevTrackKeyRef = useRef('');
+
+  const mostrarCards = useCallback(() => {
+    cardsSinceRef.current = Date.now();
+    setShowCards(true);
+    if (cardsTimerRef.current !== null) window.clearTimeout(cardsTimerRef.current);
+    cardsTimerRef.current = window.setTimeout(() => setShowCards(false), 9000);
+  }, []);
+
+  // Transição de faixa: cards de cortesia enquanto o próximo clipe entra.
+  useEffect(() => {
+    if (prevTrackKeyRef.current && trackKey && prevTrackKeyRef.current !== trackKey) {
+      mostrarCards();
+    }
+    if (trackKey) prevTrackKeyRef.current = trackKey;
+  }, [trackKey, mostrarCards]);
+
+  // Próximo clipe travou no sync: cards saem (mínimo de 4s de tela).
+  useEffect(() => {
+    if (syncLocked && showCards && Date.now() - cardsSinceRef.current > 4000) {
+      setShowCards(false);
+    }
+  }, [syncLocked, showCards]);
 
   const activeVideoId = queue[index] || null;
+  const relacionado = useMemo(() => {
+    const opcoes = RELACIONADOS.filter((r) => r.id !== activeVideoId);
+    if (!opcoes.length) return null;
+    let h = 0;
+    for (const c of trackKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return opcoes[h % opcoes.length];
+  }, [activeVideoId, trackKey]);
   const shouldPlay = allowed && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -533,6 +595,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         playlist: activeVideoId,
         modestbranding: 1,
         playsinline: 1,
+        cc_load_policy: 0,
         rel: 0,
         enablejsapi: 1,
         origin: window.location.origin,
@@ -542,6 +605,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         onReady: (event) => {
           setPlayerReady(true);
           event.target.mute();
+          semLegendas(event.target);
           event.target.setPlaybackQuality('small');
           const iframe = event.target.getIframe();
           iframe.setAttribute('tabindex', '-1');
@@ -581,6 +645,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             setIsPlaying(true);
             clearLoadTimeout();
             event.target.mute();
+            semLegendas(event.target);
             event.target.setPlaybackQuality('small');
             // Nasceu na batida? Se o desvio já é < 0,6s, trava o sync
             // e a transição transparente sai.
@@ -600,6 +665,8 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               // O vigia de 1s trava em seguida.
             }
           } else if (event.data === window.YT.PlayerState.ENDED) {
+            // Fim do clipe: cards de cortesia (YouTube) por alguns segundos.
+            mostrarCards();
             // Loop só do clipe da faixa atual e dentro do tempo dela:
             // clipe de faixa anterior (ou metadado travado além da
             // duração) não repete — pausa e o fundo de reserva assume.
@@ -646,7 +713,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     });
 
     playerRef.current = player;
-  }, [apiReady, allowed, activeVideoId, clearLoadTimeout, tryNextVideo, armLoadTimeout]);
+  }, [apiReady, allowed, activeVideoId, clearLoadTimeout, tryNextVideo, armLoadTimeout, mostrarCards]);
 
   // Troca o vídeo quando a faixa muda; candidatos bloqueados caem para o próximo.
   useEffect(() => {
@@ -815,26 +882,27 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     const width = size.width || window.innerWidth;
     const height = size.height || window.innerHeight;
     const aspect = 16 / 9;
-    let frameWidth = width;
-    let frameHeight = width / aspect;
-    if (recolhido) {
-      // Texto recolhido (olhinho): o clipe é a atração — quadro
-      // INTEIRO dentro do espaço de conteúdo (à direita do menu
-      // lateral), sem corte nas bordas (Julio, 2026-12-18).
-      if (frameHeight > height) {
-        frameHeight = height;
-        frameWidth = height * aspect;
-      }
-    } else if (frameHeight < height) {
-      // Com texto: fundo ambiente em cover, como aprovado.
-      frameHeight = height;
-      frameWidth = height * aspect;
+    // Clipe INTEIRO sempre (Julio, 2026-12-19 18:33): contain na area
+    // util acima da barra do player (72px + folga), sem cortar nada do
+    // original — vale para 4:3 e 16:9. O espaco que sobra e preenchido
+    // pelo fundo desfocado do proprio clipe (camada abaixo), sem barras
+    // pretas secas. Pensado para tela cheia (sem barra de navegacao).
+    const rail = width >= 1024 ? 72 : 0;
+    const usableW = Math.max(280, width - rail - 24);
+    const usableH = Math.max(200, height - 72 - 24);
+    let frameWidth = usableW;
+    let frameHeight = usableW / aspect;
+    if (frameHeight > usableH) {
+      frameHeight = usableH;
+      frameWidth = usableH * aspect;
     }
     return {
       width: `${Math.ceil(frameWidth)}px`,
       height: `${Math.ceil(frameHeight)}px`,
+      left: `calc(50% + ${rail / 2}px)`,
+      top: 'calc(50% - 36px)',
     };
-  }, [size, recolhido]);
+  }, [size]);
 
   return (
     <>
@@ -847,7 +915,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         data-sync-state={syncPulse ? 'pulse' : syncLocked ? 'locked' : 'syncing'}
         data-sync-drift-ms={syncDriftMs}
         data-sync-bpm={ritmoRef.current.bpm || 0}
-        data-hero-fit={recolhido ? 'contain' : 'cover'}
+        data-hero-fit="contain"
         className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
       >
         {/* Sem clipe: loop preto com o logo respirando (Fire Blast 2027) */}
@@ -865,9 +933,12 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
+            className="absolute inset-0 h-full w-full object-contain"
             style={{
-              opacity: ehAnuncio && !isPlaying ? 1 : 0,
+              // Estado "sem clipe padrão" = vídeo da casa (Julio,
+              // 2026-12-19): o loop institucional é o fundo padrão
+              // sempre que nenhum clipe padrão está tocando.
+              opacity: !isPlaying ? 1 : 0,
               transition: 'opacity 500ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
@@ -883,7 +954,12 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         {allowed && albumArt && (
           <div
             className="absolute inset-0"
-            style={{ opacity: isPlaying || ehAnuncio ? 0 : 1, transition: 'opacity 900ms ease' }}
+            style={{
+              // Capa só como transição curta (durante o bumper); o
+              // estado sem clipe padrão é o vídeo da casa (Julio, 18:36).
+              opacity: !isPlaying && bumperActive ? 1 : 0,
+              transition: 'opacity 900ms ease',
+            }}
           >
             <img
               src={albumArt}
@@ -905,11 +981,26 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             <style>{`@keyframes heroCoverZoom{0%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(1.07)}}.hero-cover-zoom{animation:heroCoverZoom 18s ease-in-out infinite alternate}`}</style>
           </div>
         )}
+        {/* Fundo ambiente do clipe: o proprio clipe desfocado atras do
+            quadro inteiro (preenche o espaco do contain sem barras
+            pretas secas — Julio, 2026-12-19 18:33). */}
+        {allowed && activeVideoId && (
+          <img
+            src={`https://i.ytimg.com/vi/${activeVideoId}/hqdefault.jpg`}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-110 object-cover"
+            style={{
+              opacity: isPlaying ? 1 : 0,
+              transition: 'opacity 900ms ease',
+              filter: 'blur(28px) brightness(0.5) saturate(1.2)',
+            }}
+          />
+        )}
         <div
-          className="hero-video-frame absolute left-1/2 top-1/2"
+          className="hero-video-frame absolute"
           style={{
             ...frameStyle,
-            transform: `translate(-50%, -50%) scale(${recolhido ? 1 : 1.06})`,
+            transform: 'translate(-50%, -50%)',
             opacity: isPlaying ? 1 : 0,
             transition: isPlaying
               ? 'opacity 700ms ease 450ms'
@@ -919,16 +1010,18 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
           <div ref={hostRef} className="h-full w-full" />
         </div>
         {/* Malha sobre o clipe (Julio, 2026-12-19): qualidade menor
-            (360p) + malha de pontos disfarca a pixelacao, da textura
-            de tela e economiza CPU/banda no notebook. */}
+            (240p) + malha de pontos disfarca a pixelacao e economiza
+            CPU/banda. Suavizada as 18:20 a pedido do Julio (pontos
+            0,46->0,20, grade 3px->5px, scanlines 0,16->0,05): quase
+            invisivel a olho nu, so disfarcando a baixa resolucao. */}
         <div
           className="absolute inset-0"
           style={{
             opacity: isPlaying ? 1 : 0,
             transition: 'opacity 900ms ease',
             backgroundImage:
-              'radial-gradient(rgba(0,0,0,0.46) 1px, transparent 1.3px), repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px)',
-            backgroundSize: '3px 3px, 100% 3px',
+              'radial-gradient(rgba(0,0,0,0.20) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 5px)',
+            backgroundSize: '5px 5px, 100% 5px',
           }}
         />
         {/* Transição sincronizando: bumper Fire Blast POR CIMA do vídeo
@@ -956,7 +1049,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
+            className="absolute inset-0 h-full w-full object-contain"
             style={{
               opacity: 0,
               transition: 'opacity 400ms ease',
@@ -972,6 +1065,95 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       {/* Sem plaquinha com o nome da faixa: a barra fixa do player já
           mostra "AO VIVO artista — título". Repetir aqui é redundante
           (Julio, 2026-12-18). */}
+
+      {/* Clique no vídeo → YouTube original (Julio, 2026-12-19 18:22):
+          só no modo só-vídeo (texto recolhido). Com o texto visível,
+          nenhum redirecionamento — a navegação fica intacta. */}
+      {recolhido && activeVideoId && (
+        <a
+          href={`https://www.youtube.com/watch?v=${activeVideoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Abrir o vídeo original no YouTube"
+          className="absolute inset-0 z-[3] cursor-pointer"
+        />
+      )}
+
+      {/* Crédito de cortesia ao YouTube (retribuímos com link de volta) */}
+      {isPlaying && activeVideoId && (
+        <a
+          href={`https://www.youtube.com/watch?v=${activeVideoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-3 right-3 z-[4] rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-sm transition hover:bg-black/70 hover:text-white"
+        >
+          Vídeo via YouTube · Ver original ↗
+        </a>
+      )}
+
+      {/* Cards de fim de clipe (estilo tela final do YouTube) */}
+      {showCards && activeVideoId && (
+        <div className="absolute inset-x-0 bottom-12 z-[4] flex justify-center px-3">
+          <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
+            <a
+              href={`https://www.youtube.com/watch?v=${activeVideoId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-40 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/70 backdrop-blur-md transition hover:border-white/40"
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${activeVideoId}/mqdefault.jpg`}
+                alt=""
+                className="h-[72px] w-full object-cover"
+                loading="lazy"
+              />
+              <span className="block px-2 py-1.5 text-[11px] font-semibold leading-tight text-white">
+                {artist && title ? `${artist} — ${title}` : 'Este clipe'} ↗
+              </span>
+              <span className="block px-2 pb-2 text-[10px] leading-tight text-white/60">
+                Assistir no YouTube
+              </span>
+            </a>
+            {relacionado && (
+              <a
+                href={`https://www.youtube.com/watch?v=${relacionado.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-40 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/70 backdrop-blur-md transition hover:border-white/40"
+              >
+                <img
+                  src={`https://i.ytimg.com/vi/${relacionado.id}/mqdefault.jpg`}
+                  alt=""
+                  className="h-[72px] w-full object-cover"
+                  loading="lazy"
+                />
+                <span className="block px-2 py-1.5 text-[11px] font-semibold leading-tight text-white">
+                  {relacionado.rotulo} ↗
+                </span>
+                <span className="block px-2 pb-2 text-[10px] leading-tight text-white/60">
+                  Clipe aprovado da casa
+                </span>
+              </a>
+            )}
+            <a
+              href="https://www.youtube.com/@radiotatuapefm"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-40 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/70 backdrop-blur-md transition hover:border-white/40"
+            >
+              <span className="flex h-[72px] w-full items-center justify-center bg-gradient-to-br from-red-700/70 to-black text-2xl">
+                ▶
+              </span>
+              <span className="block px-2 py-1.5 text-[11px] font-semibold leading-tight text-white">
+                @radiotatuapefm ↗
+              </span>
+              <span className="block px-2 pb-2 text-[10px] leading-tight text-white/60">
+                Laboratório de Ouvintes
+              </span>
+            </a>
+          </div>
+        </div>
+      )}
     </>
   );
 }

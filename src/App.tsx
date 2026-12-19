@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import React from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-router-dom';
 import { PlayerProvider, usePlayer } from '@/context/PlayerContext';
 import { SyncClockProvider } from '@/context/SyncClockContext';
@@ -25,10 +26,27 @@ import SocialLinks from '@/components/SocialLinks';
 import MuseInvite from '@/components/MuseInvite';
 import Footer from '@/components/Footer';
 import MiniPlayer from '@/components/MiniPlayer';
+// Chat do Musinho sob demanda total (calibração 18:37): chunk separado,
+// montado só depois do áudio/clipe — nunca bloqueia o play.
+const MusinhoChat = React.lazy(() => import('@/components/MusinhoChat'));
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
 import ArtistPage from '@/components/ArtistPage'; import { ListenStrip, NewsSection, PromoSection, TeamSection, GallerySection } from '@/components/EditorialSections';
+
+function ChatDeferred() {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setPronto(true), 2500);
+    return () => window.clearTimeout(id);
+  }, []);
+  if (!pronto) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <MusinhoChat />
+    </React.Suspense>
+  );
+}
 
 function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -113,6 +131,10 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
 
       {/* Persistent mini player */}
       <MiniPlayer onExpand={() => setModalOpen(true)} />
+
+      {/* Chat do DJ Musinho (estilo WhatsApp) — montado após o idle,
+          com o áudio já tocando; chunk separado via React.lazy. */}
+      <ChatDeferred />
 
       {/* Full player modal (opened from mini-player / header) */}
       <PlayerModal open={modalOpen} onClose={() => setModalOpen(false)} />
