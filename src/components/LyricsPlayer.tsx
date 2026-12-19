@@ -179,7 +179,7 @@ export default function LyricsPlayer() {
     setSource('');
     lastLineRef.current = -1;
     if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
+      window.clearInterval(rafRef.current);
       rafRef.current = null;
     }
   }, []);
@@ -187,7 +187,7 @@ export default function LyricsPlayer() {
   // ─── stopSync ───
   const stopSync = useCallback(() => {
     if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
+      window.clearInterval(rafRef.current);
       rafRef.current = null;
     }
   }, []);
@@ -203,7 +203,6 @@ export default function LyricsPlayer() {
 
     const tick = () => {
       if (paused) {
-        rafRef.current = requestAnimationFrame(tick);
         return;
       }
 
@@ -226,7 +225,6 @@ export default function LyricsPlayer() {
         }
       }
 
-      rafRef.current = requestAnimationFrame(tick);
     };
 
     // Immediately set position based on current elapsed time
@@ -244,7 +242,8 @@ export default function LyricsPlayer() {
       console.log('[SYNC] Letra iniciou na linha', initialIndex + 1, '| elapsed:', elapsedNow.toFixed(2) + 's');
     }
 
-    rafRef.current = requestAnimationFrame(tick);
+    tick();
+    rafRef.current = window.setInterval(tick, 250);
   }, [getTrackElapsedTime, paused, stopSync]);
 
   // ─── loadLyrics ───
