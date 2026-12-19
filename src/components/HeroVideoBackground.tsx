@@ -76,6 +76,10 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   const artist = track.artist || '';
   const title = track.title || '';
   const version = track.version || '';
+  // Título completo com a versão (cidade/data do ao vivo): é assim que
+  // o catálogo nomeia as versões — sem isso, "Sad But True" de
+  // Landover casa com o clipe de estúdio (Julio, 2026-12-18 21:02).
+  const fullTitle = version ? `${title} (${version})` : title;
   const trackKey =
     metadata.online && (artist || title)
       ? `${artist}|${title}|${version}`.toLowerCase()
@@ -406,19 +410,19 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       blockedIdsRef.current = new Set();
       fallbackLoadedRef.current = false;
     }
-    getTrackInfo(artist, title).then((info) => {
+    getTrackInfo(artist, fullTitle).then((info) => {
       if (token === searchTokenRef.current) expectedDurationRef.current = info.duration;
     });
 
     // Primeiro o casamento exato: o vídeo de onde o MP3 foi baixado.
     // Só quando a biblioteca não sabe a origem é que a busca decide.
-    resolveExactClip(artist, title).then((exactId) => {
+    resolveExactClip(artist, fullTitle).then((exactId) => {
       if (token !== searchTokenRef.current) return;
       if (exactId && !blockedIdsRef.current.has(exactId)) {
         exactClipRef.current = true;
         clipTrackKeyRef.current = trackKey;
         // Offset + grade de batidas medidos na VM valem só para este vídeo.
-        getTrackInfo(artist, title).then((info) => {
+        getTrackInfo(artist, fullTitle).then((info) => {
           if (token === searchTokenRef.current) {
             clipOffsetRef.current = info.videoId === exactId ? info.videoOffset : 0;
             ritmoRef.current =

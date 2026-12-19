@@ -101,6 +101,30 @@ function artistEvidence(videoTitle: string, channel: string, artist: string): Ar
   return { has, channelExact, channelIncludes, topic, vevo, titleRatio };
 }
 
+/**
+ * Marcadores de versão ao vivo (cidade) no título da faixa:
+ * "(Landover, MD - May 28, 2025)", "(Live in Zürich, ...)",
+ * "(Toronto, Canada - April 24, 2025)". Devolve os tokens da cidade.
+ * Sem marcador, a faixa é a versão de estúdio.
+ */
+export function liveCityMarkers(text: string): Set<string> {
+  const markers = new Set<string>();
+  const parens = (text || '').match(/\(([^()]*)\)/g) || [];
+  for (const p of parens) {
+    const inner = p.slice(1, -1);
+    const liveIn = inner.match(/live\s+in\s+([^,)]+)/i);
+    const hasYear = /(19|20)\d{2}/.test(inner);
+    let cityPart = '';
+    if (liveIn) cityPart = liveIn[1];
+    else if (hasYear && inner.includes(',')) cityPart = inner.split(',')[0];
+    else if (hasYear && /\blive\b/i.test(inner)) cityPart = inner.replace(/\blive\b/gi, '');
+    for (const tok of tokens(cityPart)) {
+      if (tok.length >= 3 && !['live', 'the', 'in'].includes(tok)) markers.add(tok);
+    }
+  }
+  return markers;
+}
+
 function scoreCandidate(
   videoTitle: string,
   channel: string,
@@ -143,6 +167,20 @@ function scoreCandidate(
     if (!t.includes(term)) continue;
     if (v && v.includes(term)) continue; // a faixa É essa versão
     score -= penalty;
+  }
+
+  // Portão da versão ao vivo (Julio, 2026-12-18 21:02 — Metallica de
+  // Landover com clipe em outro ritmo): faixa com cidade/data no
+  // título só aceita candidato da MESMA cidade; faixa de estúdio
+  // penaliza candidato com cara de show datado.
+  const markers = liveCityMarkers(`${title} (${version || ''})`);
+  const candTokens = new Set(tokens(videoTitle));
+  if (markers.size > 0) {
+    const sameCity = [...markers].some((m) => candTokens.has(m));
+    if (!sameCity) return -140; // outra versão: ritmo diferente
+    score += 30;
+  } else if (/\([^()]*(19|20)\d{2}[^()]*\)/.test(videoTitle) && videoTitle.includes(',')) {
+    score -= 70;
   }
 
   return score;
@@ -281,6 +319,28 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
         if (squash(tr.artist || '') === aS && squash(tr.title || '') === sS) {
           return toInfo(tr);
         }
+      }
+      // Título-base + versão compatível: "Sad But True (Landover, MD -
+      // May 28, 2025)" casa com a entrada de Landover do catálogo,
+      // nunca com a de estúdio ou de outra cidade.
+      const baseTitle = (t: string) =>
+        squash(
+          (t || '')
+            .replace(/\(([^()]*)\)/g, ' ')
+            .replace(new RegExp(`^${(artist || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*`, 'i'), ''),
+        );
+      const wantBase = baseTitle(title);
+      const markers = liveCityMarkers(title);
+      for (const tr of tracks) {
+        if (squash(tr.artist || '') !== aS && tokenRatio(artist, tr.artist || '') < 0.6) continue;
+        if (baseTitle(tr.title || '') !== wantBase) continue;
+        if (markers.size > 0) {
+          const trTokens = new Set(tokens(tr.title || ''));
+          if (![...markers].some((m) => trTokens.has(m))) continue;
+        } else if (liveCityMarkers(tr.title || '').size > 0) {
+          continue; // faixa de estúdio não casa com entrada ao vivo
+        }
+        return toInfo(tr);
       }
       for (const tr of tracks) {
         if (

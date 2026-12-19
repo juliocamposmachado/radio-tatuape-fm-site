@@ -114,7 +114,14 @@ function normalizeUnicode(input: string): string {
   return input
     .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/？/g, '?');
+    .replace(/？/g, '?')
+    // Pontuação full-width de nomes de arquivo ("Metallica： Sad But
+    // True (Landover, MD - May 28, 2025)") vira ASCII.
+    .replace(/：/g, ':')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/，/g, ',')
+    .replace(/－/g, '-');
 }
 
 export function normalizeSongTitle(raw: string): string {
@@ -235,15 +242,34 @@ function splitBySeparators(song: string): { artist: string; title: string } | nu
   if (!clean) return null;
 
   for (const sep of SEPARATORS) {
-    const idx = clean.indexOf(sep);
-    if (idx === -1) continue;
-    const before = clean.slice(0, idx);
-    const after = clean.slice(idx + sep.length);
-    if (looksLikeArtistTitleSplit(before, after)) {
-      return { artist: before.trim(), title: after.trim() };
+    // Separador dentro de parênteses não separa artista de título:
+    // "(Landover, MD - May 28, 2025)" é versão, não fronteira.
+    let from = 0;
+    while (from < clean.length) {
+      const idx = clean.indexOf(sep, from);
+      if (idx === -1) break;
+      const depth = (clean.slice(0, idx).match(/\(/g) || []).length -
+        (clean.slice(0, idx).match(/\)/g) || []).length;
+      if (depth > 0) {
+        from = idx + sep.length;
+        continue;
+      }
+      const before = clean.slice(0, idx);
+      const after = clean.slice(idx + sep.length);
+      if (looksLikeArtistTitleSplit(before, after)) {
+        return { artist: before.trim(), title: after.trim() };
+      }
+      from = idx + sep.length;
     }
   }
   return null;
+}
+
+/** Título sem o prefixo redundante "Artista:"/"Artista -" repetido. */
+function stripArtistPrefix(title: string, artist: string): string {
+  if (!artist) return title;
+  const esc = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return title.replace(new RegExp(`^${esc}\\s*[:\\-–—]\\s*`, 'i'), '').trim();
 }
 
 // ─── Artist database matching ─────────────────────────────────────────
@@ -382,7 +408,7 @@ export function identifyTrack(raw: string): TrackInfo {
   const sepResult = splitBySeparators(cleanText);
   if (sepResult) {
     const artist = normalizeSongTitle(sepResult.artist);
-    const title = normalizeSongTitle(sepResult.title);
+    const title = stripArtistPrefix(normalizeSongTitle(sepResult.title), artist);
     console.log('[IDENTIFICAÇÃO]', {
       RAW: raw,
       ARTIST: artist,
