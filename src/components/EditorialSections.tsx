@@ -51,7 +51,7 @@ const NEWS = [
     icon: Radio,
     tag: 'Bastidores',
     title: 'Transmissão ao vivo, 24 horas no ar',
-    text: 'A Rádio Tatuapé FM transmite ao vivo 24 horas por dia em 96kbps, com o status da música em tempo real aqui no site: capa, artista e o que tocou antes.',
+    text: 'A Rádio Tatuapé FM transmite ao vivo 24 horas por dia em 128kbps, com o status da música em tempo real aqui no site: capa, artista e o que tocou antes.',
     target: '/aovivo',
     cta: 'Abrir página Ao Vivo',
   },
