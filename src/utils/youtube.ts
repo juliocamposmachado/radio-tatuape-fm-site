@@ -256,6 +256,11 @@ export interface TrackInfo {
   /** Grade de batidas do clipe (marcadores de ritmo): BPM e fase. */
   ritmoBpm: number;
   ritmoFase: number;
+  /**
+   * Clipes comprovados errados para ESTA faixa (lista de não usar,
+   * clipes-rejeitados.json na VM): nunca exibir de novo.
+   */
+  rejeitados: string[];
 }
 
 const infoCache = new Map<string, Promise<TrackInfo>>();
@@ -280,7 +285,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0 };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, rejeitados: [] };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -294,6 +299,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           video_offset?: number | null;
           ritmo_bpm?: number | null;
           ritmo_fase?: number | null;
+          clipes_rejeitados?: string[] | null;
         }>;
       };
       const tracks = data.tracks || [];
@@ -312,6 +318,9 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           typeof tr.ritmo_fase === 'number' && Number.isFinite(tr.ritmo_fase)
             ? tr.ritmo_fase
             : 0,
+        rejeitados: Array.isArray(tr.clipes_rejeitados)
+          ? tr.clipes_rejeitados.filter((x) => typeof x === 'string' && isValidVideoId(x))
+          : [],
       });
       const aS = squash(artist);
       const sS = squash(title);
@@ -410,11 +419,13 @@ export function isValidVideoId(id: string): boolean {
  * quando a identidade é desconhecida — aí a busca ranqueada decide.
  */
 export async function resolveExactClip(artist: string, title: string): Promise<string> {
+  const info = await getTrackInfo(artist, title);
   const verified =
     CLIPES_VERIFICADOS[`${normalizeText(artist)}|${normalizeText(title)}`];
-  if (verified && isValidVideoId(verified)) return verified;
-  const info = await getTrackInfo(artist, title);
-  return info.videoId;
+  if (verified && isValidVideoId(verified) && !info.rejeitados.includes(verified)) {
+    return verified;
+  }
+  return info.rejeitados.includes(info.videoId) ? '' : info.videoId;
 }
 
 /**
@@ -493,8 +504,13 @@ export async function findYouTubeVideo(
       }
     }
     const ranked = ids.length > 0 ? await rerankCandidates(ids, rankArtist, rankTitle, version) : ids;
-    if (ranked.length > 0) videoCache.set(cacheKey, ranked);
-    return ranked;
+    // Lista de não usar: clipe comprovado errado para esta faixa
+    // nunca volta, nem pela busca.
+    const fullTitle = version ? `${cleanTitle} (${version})` : cleanTitle;
+    const info = await getTrackInfo(cleanArtist, fullTitle);
+    const limpos = ranked.filter((id) => !info.rejeitados.includes(id));
+    if (limpos.length > 0) videoCache.set(cacheKey, limpos);
+    return limpos;
   })()
     .catch((error) => {
       console.error('[YOUTUBE SEARCH] network error', error);
