@@ -858,7 +858,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             }}
             className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
             style={{
-              opacity: bumperActive ? 0 : 1,
+              opacity: 0,
               transition: 'opacity 500ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
@@ -949,7 +949,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             }}
             className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
             style={{
-              opacity: bumperActive && !isPlaying ? 0.92 : 0,
+              opacity: 0,
               transition: 'opacity 400ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
