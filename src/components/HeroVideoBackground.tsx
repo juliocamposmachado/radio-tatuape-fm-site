@@ -96,6 +96,12 @@ export default function HeroVideoBackground() {
   // Bumper preto entre as músicas (Fire Blast 2027, aprovado pelo Julio):
   // toca na troca de faixa enquanto o próximo clipe carrega por baixo.
   const [bumperActive, setBumperActive] = useState(false);
+  // Sincronização por ritmo (Julio, 2026-12-18): a transição fica por
+  // cima do vídeo com transparência enquanto o sync não trava; quando
+  // o desvio fica < 0,6s, ela sai e o clipe aparece sincronizado.
+  const [syncLocked, setSyncLocked] = useState(false);
+  const [syncPulse, setSyncPulse] = useState(false);
+  const [syncDriftMs, setSyncDriftMs] = useState(-1);
 
   const activeVideoId = queue[index] || null;
   const shouldPlay = allowed && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
@@ -114,6 +120,19 @@ export default function HeroVideoBackground() {
   const exactClipRef = useRef(false);
   // Ajuste de sincronia do clipe exato (intro do vídeo != intro do MP3).
   const clipOffsetRef = useRef(0);
+  // Grade de batidas do clipe (marcadores de ritmo medidos na VM).
+  const ritmoRef = useRef({ bpm: 0, fase: 0 });
+  const syncLockedRef = useRef(false);
+  const bumperSinceRef = useRef(0);
+
+  // Encaixa um instante do clipe na batida mais próxima da grade.
+  const snapToBeat = (t: number) => {
+    const { bpm, fase } = ritmoRef.current;
+    if (!bpm || bpm <= 0) return t;
+    const periodo = 60 / bpm;
+    const k = Math.round((t - fase) / periodo);
+    return Math.max(0, fase + k * periodo);
+  };
   const loadTimeoutRef = useRef<number | null>(null);
   const bumperVideoRef = useRef<HTMLVideoElement | null>(null);
   const loopVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -371,6 +390,11 @@ export default function HeroVideoBackground() {
     expectedDurationRef.current = 0;
     exactClipRef.current = false;
     clipOffsetRef.current = 0;
+    ritmoRef.current = { bpm: 0, fase: 0 };
+    syncLockedRef.current = false;
+    setSyncLocked(false);
+    setSyncPulse(false);
+    setSyncDriftMs(-1);
     loadRetriesRef.current = 0;
     durationGateOffRef.current = false;
     loadedVideoRef.current = null;
@@ -393,10 +417,14 @@ export default function HeroVideoBackground() {
       if (exactId && !blockedIdsRef.current.has(exactId)) {
         exactClipRef.current = true;
         clipTrackKeyRef.current = trackKey;
-        // Offset medido por impressão digital vale só para este vídeo.
+        // Offset + grade de batidas medidos na VM valem só para este vídeo.
         getTrackInfo(artist, title).then((info) => {
           if (token === searchTokenRef.current) {
             clipOffsetRef.current = info.videoId === exactId ? info.videoOffset : 0;
+            ritmoRef.current =
+              info.videoId === exactId && info.ritmoBpm > 0
+                ? { bpm: info.ritmoBpm, fase: info.ritmoFase }
+                : { bpm: 0, fase: 0 };
           }
         });
         queueRef.current = [exactId];
@@ -422,12 +450,15 @@ export default function HeroVideoBackground() {
     });
   }, [allowed, trackKey, artist, title, version, searchRetry]);
 
-  // Bumper entre as músicas: na troca de faixa, o logo preto com fade
-  // cobre a transição por 5s enquanto o clipe novo carrega por baixo
-  // (a sincronia usa o tempo decorrido da faixa, então nada se perde).
+  // Transição sincronizando (Julio, 2026-12-18): na troca de faixa, o
+  // bumper Fire Blast fica POR CIMA do vídeo com transparência enquanto
+  // o clipe carrega e o sync por ritmo trava; quando o desvio fica
+  // < 0,6s, a transição sai com fade e o clipe aparece sincronizado.
+  // Sem trava em 9s (clipe lento/sem grade), libera do mesmo jeito.
   useEffect(() => {
     if (!allowed || !trackKey || lastBumperTrackRef.current === trackKey) return;
     lastBumperTrackRef.current = trackKey;
+    bumperSinceRef.current = Date.now();
     setBumperActive(true);
     const video = bumperVideoRef.current;
     if (video) {
@@ -435,12 +466,20 @@ export default function HeroVideoBackground() {
         video.currentTime = 0;
         void video.play().catch(() => undefined);
       } catch {
-        // Sem autoplay do bumper, o timeout abaixo libera a tela.
+        // Sem autoplay do bumper, o failsafe abaixo libera a tela.
       }
     }
     if (bumperTimeoutRef.current !== null) window.clearTimeout(bumperTimeoutRef.current);
-    bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 5600);
+    bumperTimeoutRef.current = window.setTimeout(() => setBumperActive(false), 9000);
   }, [allowed, trackKey]);
+
+  // Sync travou: transição sai (respeitando 1,5s mínimos de tela).
+  useEffect(() => {
+    if (!syncLocked || !bumperActive) return;
+    const espera = Math.max(0, 1500 - (Date.now() - bumperSinceRef.current));
+    const t = window.setTimeout(() => setBumperActive(false), espera);
+    return () => window.clearTimeout(t);
+  }, [syncLocked, bumperActive]);
 
   // Loop preto sem clipe: fundo vivo quando não há clipe tocando.
   useEffect(() => {
@@ -530,6 +569,23 @@ export default function HeroVideoBackground() {
             clearLoadTimeout();
             event.target.mute();
             event.target.setPlaybackQuality('small');
+            // Nasceu na batida? Se o desvio já é < 0,6s, trava o sync
+            // e a transição transparente sai.
+            try {
+              const atual = event.target.getCurrentTime?.() || 0;
+              const esperado =
+                snapToBeat(
+                  Math.max(0, getTrackElapsedTime() + clock.videoOffset + clipOffsetRef.current),
+                ) % (duration || 1);
+              const drift = Math.abs(atual - esperado);
+              setSyncDriftMs(Math.round(drift * 1000));
+              if (drift <= 0.6) {
+                syncLockedRef.current = true;
+                setSyncLocked(true);
+              }
+            } catch {
+              // O vigia de 1s trava em seguida.
+            }
           } else if (event.data === window.YT.PlayerState.ENDED) {
             // Loop só do clipe da faixa atual e dentro do tempo dela:
             // clipe de faixa anterior (ou metadado travado além da
@@ -600,9 +656,12 @@ export default function HeroVideoBackground() {
 
     // Seek além do fim do clipe trava alguns embeds em ENDED/CUED:
     // com a duração da faixa conhecida, o início gira dentro dela.
+    // Nasce encaixado numa batida da grade (marcadores de ritmo).
     let startSeconds = Math.max(
       0,
-      Math.floor(getTrackElapsedTime() + clock.videoOffset + clipOffsetRef.current),
+      Math.floor(
+        snapToBeat(getTrackElapsedTime() + clock.videoOffset + clipOffsetRef.current),
+      ),
     );
     const trackDuration = expectedDurationRef.current;
     if (trackDuration > 0 && startSeconds >= trackDuration) {
@@ -665,10 +724,11 @@ export default function HeroVideoBackground() {
     return () => window.clearInterval(id);
   }, [allowed, trackKey, documentVisible, heroVisible, failed, playerReady, armLoadTimeout]);
 
-  // Sincronia contínua: o clipe nasce no ponto certo da música
-  // (startSeconds pelo tempo decorrido), mas buffer e deriva podem
-  // afastar vídeo e áudio. A cada 15s, se o desvio passar de 3s,
-  // o vídeo volta ao ponto exato da faixa no ar.
+  // Sincronização por ritmo: o clipe nasce encaixado numa batida
+  // (startSeconds pelo tempo decorrido + offset + grade de batidas).
+  // Este vigia mede o desvio a cada 1s: sem trava, corrige acima de
+  // 0,6s (com a transição transparente por cima); travado, só corrige
+  // deriva acima de 3s. O esperado é sempre encaixado na batida.
   useEffect(() => {
     const timer = window.setInterval(() => {
       const player = playerRef.current;
@@ -696,16 +756,34 @@ export default function HeroVideoBackground() {
           setFailed(true);
           return;
         }
-        const expected = Math.max(0, elapsed + clock.videoOffset + clipOffsetRef.current);
+        const expected = snapToBeat(
+          Math.max(0, elapsed + clock.videoOffset + clipOffsetRef.current),
+        );
         const expectedInVideo = expected % duration;
-        if (Math.abs(current - expectedInVideo) > 3) {
+        const drift = Math.abs(current - expectedInVideo);
+        setSyncDriftMs(Math.round(drift * 1000));
+        const limite = syncLockedRef.current ? 3 : 0.6;
+        if (drift > limite) {
+          // Correção sob a transição transparente (pulso breve).
+          if (syncLockedRef.current) {
+            syncLockedRef.current = false;
+            setSyncLocked(false);
+            setSyncPulse(true);
+            window.setTimeout(() => setSyncPulse(false), 900);
+          }
           player.seekTo(expectedInVideo, true);
+        } else if (!syncLockedRef.current && drift <= 0.6) {
+          syncLockedRef.current = true;
+          setSyncLocked(true);
+          setSyncPulse(false);
         }
       } catch {
         // Player em transição: a próxima checagem corrige.
       }
-    }, 15000);
+    }, 1000);
     return () => window.clearInterval(timer);
+    // snapToBeat lê ritmoRef (ref estável); sem dependência extra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getTrackElapsedTime, clock.videoOffset]);
 
   useEffect(() => {
@@ -744,6 +822,9 @@ export default function HeroVideoBackground() {
         data-hero-video-id={activeVideoId || ''}
         data-hero-video-playing={isPlaying ? 'true' : 'false'}
         data-hero-bumper={bumperActive ? 'true' : 'false'}
+        data-sync-state={syncPulse ? 'pulse' : syncLocked ? 'locked' : 'syncing'}
+        data-sync-drift-ms={syncDriftMs}
+        data-sync-bpm={ritmoRef.current.bpm || 0}
         className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
       >
         {/* Sem clipe: loop preto com o logo respirando (Fire Blast 2027) */}
@@ -775,7 +856,9 @@ export default function HeroVideoBackground() {
         >
           <div ref={hostRef} className="h-full w-full" />
         </div>
-        {/* Entre as músicas: bumper preto com fade in/out (5s, sem som) */}
+        {/* Transição sincronizando: bumper Fire Blast POR CIMA do vídeo
+            com transparência enquanto o sync por ritmo trava; travado,
+            sai com fade. Pulso breve (0,45) cobre correções de deriva. */}
         {allowed && (
           <video
             ref={bumperVideoRef}
@@ -791,11 +874,17 @@ export default function HeroVideoBackground() {
                 void event.currentTarget.play().catch(() => undefined);
               }
             }}
-            onEnded={() => setBumperActive(false)}
+            onEnded={(event) => {
+              // Sync ainda não travou: o bumper gira até travar/failsafe.
+              if (bumperActive) {
+                event.currentTarget.currentTime = 0;
+                void event.currentTarget.play().catch(() => undefined);
+              }
+            }}
             className="absolute inset-0 h-full w-full object-cover"
             style={{
-              opacity: bumperActive ? 1 : 0,
-              transition: 'opacity 600ms ease',
+              opacity: syncPulse ? 0.45 : bumperActive ? 0.92 : 0,
+              transition: 'opacity 700ms ease',
             }}
           />
         )}

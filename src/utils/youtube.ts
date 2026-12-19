@@ -215,6 +215,9 @@ export interface TrackInfo {
    * 0 quando o vídeo é a fonte direta do MP3.
    */
   videoOffset: number;
+  /** Grade de batidas do clipe (marcadores de ritmo): BPM e fase. */
+  ritmoBpm: number;
+  ritmoFase: number;
 }
 
 const infoCache = new Map<string, Promise<TrackInfo>>();
@@ -239,7 +242,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0 };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0 };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -251,6 +254,8 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           duration?: number;
           video_id?: string | null;
           video_offset?: number | null;
+          ritmo_bpm?: number | null;
+          ritmo_fase?: number | null;
         }>;
       };
       const tracks = data.tracks || [];
@@ -260,6 +265,14 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
         videoOffset:
           typeof tr.video_offset === 'number' && Number.isFinite(tr.video_offset)
             ? tr.video_offset
+            : 0,
+        ritmoBpm:
+          typeof tr.ritmo_bpm === 'number' && Number.isFinite(tr.ritmo_bpm) && tr.ritmo_bpm > 0
+            ? tr.ritmo_bpm
+            : 0,
+        ritmoFase:
+          typeof tr.ritmo_fase === 'number' && Number.isFinite(tr.ritmo_fase)
+            ? tr.ritmo_fase
             : 0,
       });
       const aS = squash(artist);
