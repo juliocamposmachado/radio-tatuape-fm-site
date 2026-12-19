@@ -191,7 +191,7 @@
   player.onplaying=function(){ status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
   var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
-  function updateBuffer(){
+  function updBuf(){
     // A TV (Tizen) nao reporta o buffer interno (vem sempre 0): medimos o que ela emite:
     // tempo tocando sem engasgar, numero de engasgadas e tempo de som.
     var now=Date.now();
@@ -201,14 +201,13 @@
     buftxt.innerHTML='Estabilidade: '+pct+'% — tocando ha '+semParar+'s sem engasgar';
     document.getElementById('bufclock').innerHTML='⏱ tempo de som: '+player.currentTime.toFixed(0)+'s · engasgadas: '+stalls+' · ultima ha '+semParar+'s';
     if(userStarted && !player.paused && player.readyState>=3) status.innerHTML='Tocando ao vivo';
-  }
     else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
   }
   player.onprogress=updBuf;
   player.ontimeupdate=updBuf;
-  player.onwaiting=updBuf;
+  player.onwaiting=function(){ stalls++; lastStallT=Date.now(); log('waiting/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); updBuf(); };
   player.oncanplay=function(){ updBuf(); if(!playing) status.innerHTML='Áudio pronto — aperte OK'; };
-  player.onstalled=function(){ status.innerHTML='Carregando áudio…'; };
+  player.onstalled=function(){ stalls++; lastStallT=Date.now(); log('stalled/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); status.innerHTML='Carregando áudio…'; updBuf(); };
   setInterval(function(){ if(!playing) status.innerHTML='Estado: rede '+player.networkState+' · pronto '+player.readyState+(player.error?' · erro '+player.error.code:''); },4000);
   // tenta tocar sozinho; se o navegador bloquear, o OK do controle resolve
   setTimeout(function(){ var p=player.play(); if(p&&p.then){ p.then(function(){ playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; }).catch(function(){}); } },800);
