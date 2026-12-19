@@ -55,6 +55,7 @@
   <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
 </div>
 <audio id="player" src="https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3" preload="auto"></audio>
+<audio id="reserva" preload="none"></audio>
 <script>
   var SRC_LOCAL='tatuape.mp3';
   var SRC_DIRETO='https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
@@ -179,8 +180,51 @@
     stateEl.innerHTML='rede '+player.networkState+' · pronto '+player.readyState+' · '+(player.paused?'pausado':'tocando')+(player.error?' · erro '+player.error.code:'');
     if(userStarted && (now%5000)<1000) log('tempo '+player.currentTime.toFixed(1)+'s · volume '+Math.round(player.volume*100)+'%'+(player.muted?' MUDO':''));
   },1000);
-  player.onplaying=function(){ userStarted=true; playing=true; playStartedAt=Date.now(); btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); updBuf(); };
-  player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
+
+  // ===== IA DE BUFFER (gerente) =====
+  // A Tizen fecha a conexao de audio a cada ~60s (teto interno ~768KiB) e isso corta o som.
+  // O gerente mantem uma segunda conexao "reserva" aquecendo em silencio e troca para ela
+  // ANTES do corte. Ele aprende o tempo de vida das conexoes e ajusta o momento da troca.
+  var reserva=document.getElementById('reserva');
+  var conexaoNasceu=0, vidasConexao=[], trocaProgramada=45, reservaPronta=false, trocasIA=0;
+  function urlComCache(){ return playerSrc+(playerSrc.indexOf('?')>=0?'&':'?')+'r='+Date.now(); }
+  function aquecerReserva(){
+    try{
+      reserva.muted=true; reserva.volume=0;
+      reserva.src=urlComCache();
+      var p=reserva.play(); if(p&&p.catch) p.catch(function(){});
+      log('IA buffer: reserva aquecendo');
+    }catch(e){}
+  }
+  reserva.addEventListener('playing',function(){ reservaPronta=true; log('IA buffer: reserva pronta'); });
+  reserva.addEventListener('error',function(){ reservaPronta=false; });
+  function trocarParaReserva(motivo){
+    if(!reservaPronta || reserva.paused) return false;
+    var vida=Math.floor((Date.now()-conexaoNasceu)/1000);
+    if(vida>10){ vidasConexao.push(vida); if(vidasConexao.length>8) vidasConexao.shift();
+      var ord=vidasConexao.slice().sort(function(a,b){return a-b;});
+      var med=ord[Math.floor(ord.length/2)];
+      trocaProgramada=Math.max(35,Math.min(55,Math.round(med*0.75)));
+    }
+    trocasIA++;
+    reserva.muted=false; reserva.volume=1;
+    var velho=player;
+    player=reserva; reserva=velho;
+    try{ reserva.pause(); reserva.removeAttribute('src'); reserva.load(); }catch(e){}
+    reservaPronta=false; conexaoNasceu=Date.now(); lastStallT=conexaoNasceu;
+    fix('IA buffer: troquei para a conexao reserva ('+motivo+') — troca #'+trocasIA+', proxima em ~'+trocaProgramada+'s');
+    ligarEventos(player);
+    return true;
+  }
+  setInterval(function(){
+    if(!userStarted || player.paused) return;
+    var idade=Math.floor((Date.now()-conexaoNasceu)/1000);
+    if(idade>=trocaProgramada-18 && !reservaPronta && reserva.paused) aquecerReserva();
+    if(idade>=trocaProgramada){ if(!trocarParaReserva('programada, antes do corte da TV')){ if(idade>=trocaProgramada+20) trocarFonte(); } }
+  },1000);
+  function ligarEventos(el){ el.onplaying=onPlaying; el.onerror=onErro; el.onprogress=updBuf; el.ontimeupdate=updBuf; el.onwaiting=onWaiting; el.oncanplay=onCanplay; el.onstalled=onStalled; }
+  function onPlaying(){ userStarted=true; playing=true; playStartedAt=Date.now(); if(!conexaoNasceu) conexaoNasceu=playStartedAt; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); updBuf(); };
+  function onErro(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
   var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
   function updBuf(){
     // A TV (Tizen) nao reporta o buffer interno (vem sempre 0): medimos o que ela emite:
@@ -194,12 +238,11 @@
     if(!player.paused && player.readyState>=3) status.innerHTML='Tocando ao vivo';
     else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
   }
-  player.onprogress=updBuf;
-  player.ontimeupdate=updBuf;
-  player.onwaiting=function(){ stalls++; lastStallT=Date.now(); log('waiting/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); updBuf(); };
-  player.oncanplay=function(){ updBuf(); if(!playing) status.innerHTML='Áudio pronto — aperte OK'; };
-  player.onstalled=function(){ stalls++; lastStallT=Date.now(); log('stalled/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); status.innerHTML='Carregando áudio…'; updBuf(); };
+  function onWaiting(){ stalls++; lastStallT=Date.now(); log('waiting/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); if(!trocarParaReserva('engasgou')) updBuf(); };
+  function onCanplay(){ updBuf(); if(!playing) status.innerHTML='Áudio pronto — aperte OK'; };
+  function onStalled(){ stalls++; lastStallT=Date.now(); log('stalled/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); if(!trocarParaReserva('travou')){ status.innerHTML='Carregando áudio…'; updBuf(); } };
   setInterval(function(){ if(!playing) status.innerHTML='Estado: rede '+player.networkState+' · pronto '+player.readyState+(player.error?' · erro '+player.error.code:''); },4000);
+  ligarEventos(player);
   // tenta tocar sozinho; se o navegador bloquear, o OK do controle resolve
   setTimeout(function(){ var p=player.play(); if(p&&p.then){ p.then(function(){ playing=true; userStarted=true; playStartedAt=Date.now(); lastStallT=playStartedAt; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; updBuf(); }).catch(function(){}); } },800);
   function upd(){
