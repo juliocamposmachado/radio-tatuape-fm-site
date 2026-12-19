@@ -69,7 +69,7 @@ function canUseBackgroundVideo(): boolean {
  * aba oculta, em economia de dados ou com movimento reduzido.
  */
 export default function HeroVideoBackground({ recolhido = false }: { recolhido?: boolean }) {
-  const { metadata } = useRadioStatus();
+  const { metadata, albumArt } = useRadioStatus();
   const { getTrackElapsedTime, clock } = useSyncClock();
 
   const track = useMemo(() => identifyTrack(metadata.currentSong), [metadata.currentSong]);
@@ -858,6 +858,35 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             }}
             className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
           />
+        )}
+        {/* Sem clipe tocando: capa do álbum da faixa (Julio, 2026-12-19).
+            Fundo desfocado da própria capa + capa nítida ao centro com
+            zoom lento — nunca só o logo parado. Some com fade quando o
+            clipe entra. */}
+        {allowed && albumArt && (
+          <div
+            className="absolute inset-0"
+            style={{ opacity: isPlaying ? 0 : 1, transition: 'opacity 900ms ease' }}
+          >
+            <img
+              src={albumArt}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-110 object-cover"
+              style={{ filter: 'blur(28px) brightness(0.55)' }}
+            />
+            <img
+              src={albumArt}
+              alt=""
+              className="hero-cover-zoom absolute left-1/2 top-1/2 rounded-2xl shadow-2xl"
+              style={{
+                width: 'min(46vmin, 420px)',
+                height: 'min(46vmin, 420px)',
+                objectFit: 'cover',
+                transform: 'translate(-50%, -50%)',
+              }}
+            />
+            <style>{`@keyframes heroCoverZoom{0%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(1.07)}}.hero-cover-zoom{animation:heroCoverZoom 18s ease-in-out infinite alternate}`}</style>
+          </div>
         )}
         <div
           className="hero-video-frame absolute left-1/2 top-1/2"
