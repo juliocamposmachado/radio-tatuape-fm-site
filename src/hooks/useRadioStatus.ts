@@ -210,7 +210,7 @@ export function useRadioStatus() {
       // Guards against known radio-status defects (2026-12-14): the edge
       // function read the unique-listeners field as bitrate (the "1kbps"
       // card) and could pass a SHOUTcast HTML error page as nextSong.
-      // The stream is 64 kbps; under 16 kbps is that defect, not a rate.
+      // The stream is 96 kbps; under 16 kbps is that defect, not a rate.
       // (The edge function source is fixed in the same release; these
       // guards keep the card correct even before that deploy lands.)
       if (!data.bitrate || data.bitrate < 16) data.bitrate = 64;
