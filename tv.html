@@ -22,6 +22,9 @@
   @-webkit-keyframes flip{0%{-webkit-transform:rotate(0deg)}50%{-webkit-transform:rotate(180deg)}100%{-webkit-transform:rotate(360deg)}}
   @keyframes flip{0%{transform:rotate(0deg)}50%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
   #state{font-size:15px;color:#5f738f;margin-top:4px}
+  .dots:after{content:'';-webkit-animation:dots 1.2s steps(4) infinite;animation:dots 1.2s steps(4) infinite}
+  @-webkit-keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
+  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
 </style>
 </head>
 <body>
@@ -38,7 +41,12 @@
   <div id="btn">▶ OUVIR AGORA</div>
   <div class="hint">Aperte OK no controle para tocar / pausar</div>
 </div>
-<audio id="player" src="https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3" preload="auto"></audio>
+<audio id="player" preload="auto"></audio>
+<script>
+  var playerSrc = (location.protocol==='http:') ? 'tatuape.mp3' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
+  document.getElementById('player').src = playerSrc;
+  var statusApi = (location.protocol==='http:') ? 'api/radio-status' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
+</script>
 <script>
   var player=document.getElementById('player'), btn=document.getElementById('btn'), status=document.getElementById('status'), track=document.getElementById('track');
   var playing=false;
@@ -60,7 +68,7 @@
   function start(){
     userStarted=true; startAt=Date.now(); lastAhead=0; lastAheadT=startAt; rate=0;
     tryPlay();
-    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Carregando áudio…'; fullscreen();
+    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Preparando o som<span class="dots"></span>'; fullscreen();
   }
   function toggle(){
     if(playing){ player.pause(); playing=false; userStarted=false; btn.innerHTML='▶ OUVIR AGORA'; status.innerHTML='Pausado'; }
@@ -105,7 +113,7 @@
     buffill.style.width=pct+'%';
     buftxt.innerHTML='Buffer: '+pct+'% ('+ahead.toFixed(1)+'s)';
     if(playing && ahead>2) status.innerHTML='Tocando ao vivo';
-    else if(playing) status.innerHTML='Carregando áudio…';
+    else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
   }
   player.onprogress=updBuf;
   player.ontimeupdate=updBuf;
@@ -117,7 +125,7 @@
   setTimeout(function(){ var p=player.play(); if(p&&p.then){ p.then(function(){ playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; }).catch(function(){}); } },800);
   function upd(){
     var x=new XMLHttpRequest();
-    x.open('GET','https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status',true);
+    x.open('GET',statusApi,true);
     x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+d.currentSong; }catch(e){} } };
     x.send();
   }
