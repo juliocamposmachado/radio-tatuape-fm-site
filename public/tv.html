@@ -23,6 +23,8 @@
   @keyframes flip{0%{transform:rotate(0deg)}50%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
   #state{font-size:15px;color:#5f738f;margin-top:4px}
   #netinfo{font-size:14px;color:#5f738f;margin-top:14px}
+  #logbox{position:fixed;left:12px;bottom:12px;width:460px;max-width:44vw;background:rgba(0,0,0,0.72);border:1px solid #35507a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;line-height:1.45;color:#bfe3ff;text-align:left;z-index:99}
+  #logbox b{color:#ffd54a}
   .dots:after{content:'';-webkit-animation:dots 1.2s steps(4) infinite;animation:dots 1.2s steps(4) infinite}
   @-webkit-keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
   @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
@@ -42,6 +44,7 @@
   <div id="btn">▶ OUVIR AGORA</div>
   <div class="hint">Aperte OK no controle para tocar / pausar</div>
   <div id="netinfo"></div>
+  <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
 </div>
 <audio id="player" preload="auto"></audio>
 <script>
@@ -51,6 +54,30 @@
 </script>
 <script>
   var player=document.getElementById('player'), btn=document.getElementById('btn'), status=document.getElementById('status'), track=document.getElementById('track');
+  var loglines=document.getElementById('loglines'), logArr=[];
+  function tstamp(){ var d=new Date(); function z(n){return (n<10?'0':'')+n;} return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
+  function log(msg){
+    logArr.push(tstamp()+' '+msg);
+    if(logArr.length>12) logArr.shift();
+    loglines.innerHTML=logArr.join('<br>');
+  }
+  log('pagina carregada');
+  log('fonte: '+playerSrc);
+  ['loadstart','loadedmetadata','loadeddata','canplay','canplaythrough','playing','waiting','stalled','suspend','pause','ended','error','abort','emptied'].forEach(function(ev){
+    player.addEventListener(ev,function(){
+      var extra='';
+      if(ev==='error' && player.error) extra=' codigo '+player.error.code;
+      log(ev+extra+' (pronto '+player.readyState+', rede '+player.networkState+')');
+    });
+  });
+  var lastBufLog=0;
+  player.addEventListener('progress',function(){
+    var now=Date.now();
+    if(now-lastBufLog>3000){ lastBufLog=now;
+      var ahead=0; try{ if(player.buffered.length>0) ahead=player.buffered.end(player.buffered.length-1)-player.currentTime; }catch(e){}
+      log('progresso: buffer '+ahead.toFixed(1)+'s, tempo '+player.currentTime.toFixed(1)+'s');
+    }
+  });
   var playing=false;
   function fullscreen(){
     var el=document.documentElement;
@@ -65,7 +92,7 @@
   var startAt=0, lastAhead=0, lastAheadT=0, rate=0;
   function tryPlay(){
     var p=player.play();
-    if(p && p.catch){ p.catch(function(err){ status.innerHTML='Toque bloqueado ('+(err&&err.name?err.name:'erro')+') — tentando de novo…'; }); }
+    if(p && p.catch){ p.then(function(){ log('play() aceito'); }).catch(function(err){ log('play() recusado: '+(err&&err.name?err.name:'erro')); status.innerHTML='Toque bloqueado ('+(err&&err.name?err.name:'erro')+') — tentando de novo…'; }); }
   }
   function start(){
     userStarted=true; startAt=Date.now(); lastAhead=0; lastAheadT=startAt; rate=0;
@@ -83,13 +110,13 @@
   var lastTime=-1, stallCount=0;
   setInterval(function(){
     if(!userStarted) return;
-    if(player.error || player.networkState==3){
+    if(player.error || player.networkState==3){ log('erro/sem fonte -> recarregando');
       try{ player.load(); }catch(e){}
       tryPlay(); stallCount=0; return;
     }
     if(player.paused){ tryPlay(); return; }
     if(player.currentTime===lastTime){ stallCount++; } else { stallCount=0; lastTime=player.currentTime; }
-    if(stallCount>=3){ // 15s sem avancar
+    if(stallCount>=3){ log('travou 15s -> recarregando stream'); // 15s sem avancar
       try{ player.load(); }catch(e){}
       tryPlay(); stallCount=0;
     }
