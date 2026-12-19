@@ -80,6 +80,9 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   // o catálogo nomeia as versões — sem isso, "Sad But True" de
   // Landover casa com o clipe de estúdio (Julio, 2026-12-18 21:02).
   const fullTitle = version ? `${title} (${version})` : title;
+  const ehAnuncio = /an[uú]ncio|comercial|patroc[ií]nio|vinheta|dj muse|rádio tatuapé/i.test(
+    `${artist} ${title}`,
+  );
   const trackKey =
     metadata.online && (artist || title)
       ? `${artist}|${title}|${version}`.toLowerCase()
@@ -858,7 +861,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             }}
             className={`absolute inset-0 h-full w-full ${recolhido ? 'object-contain' : 'object-cover'}`}
             style={{
-              opacity: 0,
+              opacity: ehAnuncio && !isPlaying ? 1 : 0,
               transition: 'opacity 500ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
@@ -874,7 +877,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         {allowed && albumArt && (
           <div
             className="absolute inset-0"
-            style={{ opacity: isPlaying ? 0 : 1, transition: 'opacity 900ms ease' }}
+            style={{ opacity: isPlaying || ehAnuncio ? 0 : 1, transition: 'opacity 900ms ease' }}
           >
             <img
               src={albumArt}
