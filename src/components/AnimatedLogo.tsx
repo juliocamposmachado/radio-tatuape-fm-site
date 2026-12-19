@@ -52,7 +52,7 @@ export default function AnimatedLogo() {
     // z-0: fica ATRÁS do clipe (z-[1]). Quando o clipe toca, ele cobre
     // o logo; entre as músicas (sem clipe), o logo animado aparece.
     <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center" aria-hidden="true">
-      <div className="relative" style={{ width: 'min(78vmin, 640px)', height: 'min(78vmin, 640px)' }}>
+      <div className="relative" style={{ width: 'min(39vmin, 320px)', height: 'min(39vmin, 320px)' }}>
         {/* Brilho quente atrás do disco, pulsa com os graves */}
         <div
           ref={glowRef}
