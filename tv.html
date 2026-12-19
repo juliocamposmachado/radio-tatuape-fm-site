@@ -7,7 +7,7 @@
   html{background:#0a0a0f;height:100%}
   body{margin:0;background:#0a0a0f;color:#fff;font-family:Arial,sans-serif;text-align:center;min-height:100vh;height:100%}
   .wrap{padding-top:6vh}
-  img.logo{width:340px;max-width:60vw}
+  img.logo{width:260px;max-width:50vw}
   h1{font-size:44px;margin:18px 0 4px;color:#ffd54a}
   .sub{font-size:22px;color:#c9d4e3}
   #track{font-size:26px;margin:26px auto 6px;color:#fff;max-width:80vw}
@@ -37,7 +37,7 @@
 </head>
 <body>
 <div class="wrap">
-  <img class="logo" src="logo-original-disco.png" alt="Rádio Tatuapé FM">
+  <img class="logo" src="logo-tv.jpg" width="260" height="260" alt="Rádio Tatuapé FM">
   <h1>RÁDIO TATUAPÉ FM</h1>
   <div class="sub">Rock 24 horas · criada por Julio Cesar Campos Machado</div>
   <div id="track">Carregando programação…</div>
@@ -88,18 +88,14 @@
   log('pagina carregada');
   // saude da aba: batimento, travamentos, fps, memoria
   var healthEl=document.getElementById('healthlines');
-  var hb=0, hbLast=Date.now(), freezes=0, lastFreeze=0, frames=0, fps=0, fpsT=Date.now(), t0=Date.now();
-  (function raf(){ frames++; requestAnimationFrame(raf); })();
+  var hb=0, hbLast=Date.now(), freezes=0, lastFreeze=0, t0=Date.now();
   setInterval(function(){
     var now=Date.now();
     var gap=now-hbLast; hbLast=now; hb++;
-    if(gap>1500){ freezes++; lastFreeze=gap; log('ABA TRAVOU por '+(gap/1000).toFixed(1)+'s'); }
-    if(now-fpsT>=2000){ fps=Math.round(frames/((now-fpsT)/1000)); frames=0; fpsT=now; }
-    var mem='';
-    try{ if(performance && performance.memory) mem=' · mem '+Math.round(performance.memory.usedJSHeapSize/1048576)+' MB'; }catch(e){}
+    if(gap>2500){ freezes++; lastFreeze=gap; log('ABA TRAVOU por '+(gap/1000).toFixed(1)+'s'); }
     var up=Math.floor((now-t0)/1000);
-    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s · conexoes de audio '+reconexoes+'<br>quadros '+fps+'/s · travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+mem+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
-  },500);
+    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s · conexoes de audio '+reconexoes+'<br>travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
+  },1000);
   log('fonte: '+playerSrc);
   ['loadstart','loadedmetadata','loadeddata','canplay','canplaythrough','playing','waiting','stalled','suspend','pause','ended','error','abort','emptied'].forEach(function(ev){
     player.addEventListener(ev,function(){
@@ -108,25 +104,17 @@
       log(ev+extra+' (pronto '+player.readyState+', rede '+player.networkState+')');
     });
   });
-  var lastBufLog=0, maxBuf=0, stalls=0, lastStallT=Date.now();
+  var lastBufLog=0, stalls=0, lastStallT=Date.now();
   player.addEventListener('progress',function(){
     var now=Date.now();
-    if(now-lastBufLog>3000){ lastBufLog=now;
+    if(now-lastBufLog>10000){ lastBufLog=now;
       log('progresso: tempo '+player.currentTime.toFixed(1)+'s, pronto '+player.readyState+', rede '+player.networkState);
     }
   });
   var playing=false;
-  function fullscreen(){
-    var el=document.documentElement;
-    try{
-      if(el.requestFullscreen) el.requestFullscreen();
-      else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      else if(el.webkitRequestFullScreen) el.webkitRequestFullScreen();
-    }catch(e){}
-  }
   var userStarted=false;
   var etaEl=document.getElementById('eta'), stateEl=document.getElementById('state');
-  var startAt=0, lastAhead=0, lastAheadT=0, rate=0, playStartedAt=0;
+  var startAt=0, playStartedAt=0;
   function tryPlay(){
     var p=player.play();
     if(p && p.catch){ p.then(function(){ log('play() aceito'); }).catch(function(err){
@@ -154,7 +142,7 @@
     setTimeout(function(){ if(userStarted) tryPlay(); },700);
   }
   function start(){
-    userStarted=true; startAt=Date.now(); playStartedAt=startAt; lastStallT=startAt; lastAhead=0; lastAheadT=startAt; rate=0;
+    userStarted=true; startAt=Date.now(); playStartedAt=startAt; lastStallT=startAt;
     player.muted=false; player.volume=1;
     tryPlay();
     playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Preparando o som<span class="dots"></span>';
@@ -188,7 +176,7 @@
     }
     updBuf();
     stateEl.innerHTML='rede '+player.networkState+' · pronto '+player.readyState+' · '+(player.paused?'pausado':'tocando')+(player.error?' · erro '+player.error.code:'');
-    if(userStarted) log('tempo '+player.currentTime.toFixed(1)+'s · volume '+Math.round(player.volume*100)+'%'+(player.muted?' MUDO':''));
+    if(userStarted && (now%5000)<1000) log('tempo '+player.currentTime.toFixed(1)+'s · volume '+Math.round(player.volume*100)+'%'+(player.muted?' MUDO':''));
   },1000);
   player.onplaying=function(){ userStarted=true; playing=true; playStartedAt=Date.now(); btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); updBuf(); };
   player.onerror=function(){ var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; setTimeout(function(){ player.load(); if(playing) player.play(); },3000); };
@@ -219,11 +207,13 @@
     x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+corrigirTexto(d.currentSong); }catch(e){} } };
     x.send();
   }
-  upd(); setInterval(upd,20000);
-  // info de rede (versao TV): navegador + medicao real + servidor local
+  setTimeout(upd,2000); setInterval(upd,20000);
+  // info de rede (versao TV): so dados do navegador, 1x, depois que o som entra.
+  // Sem download de teste: nada compete com o audio (guia de performance da Tizen).
   var netEl=document.getElementById('netinfo');
-  var netBase=(location.protocol==='http:')?'':'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/';
+  var netFeito=false;
   function netInfo(){
+    if(netFeito) return; netFeito=true;
     var parts=[];
     try{
       var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
@@ -233,32 +223,24 @@
         if(c.rtt) parts.push('ping '+c.rtt+' ms');
       }
     }catch(e){}
-    var x=new XMLHttpRequest();
-    x.open('GET',netBase+'api/netinfo',true);
-    x.onreadystatechange=function(){
-      if(x.readyState==4&&x.status==200){
-        try{ var d=JSON.parse(x.responseText);
-          if(d.ssid) parts.unshift('Wi-Fi: '+d.ssid);
-          if(d.ip) parts.push('IP '+d.ip);
-        }catch(e){}
-      }
-      if(x.readyState==4){ netEl.innerHTML='🌐 '+(parts.length?parts.join(' · '):'rede: sem dados do navegador'); }
-    };
-    x.send();
-    // medicao real de velocidade (512 KB do servidor)
-    var t0=Date.now();
-    var x2=new XMLHttpRequest();
-    x2.open('GET',netBase+'api/speedtest?t='+t0,true);
-    x2.onreadystatechange=function(){
-      if(x2.readyState==4&&x2.status==200){
-        var dt=(Date.now()-t0)/1000;
-        var mbps=(x2.responseText.length*8/1048576/Math.max(dt,0.01)).toFixed(1);
-        netEl.innerHTML=netEl.innerHTML+' · medido '+mbps+' Mbps';
-      }
-    };
-    x2.send();
+    if(location.protocol==='http:'){
+      var x=new XMLHttpRequest();
+      x.open('GET','api/netinfo',true);
+      x.onreadystatechange=function(){
+        if(x.readyState==4&&x.status==200){
+          try{ var d=JSON.parse(x.responseText);
+            if(d.ssid) parts.unshift('Wi-Fi: '+d.ssid);
+            if(d.ip) parts.push('IP '+d.ip);
+          }catch(e){}
+        }
+        if(x.readyState==4) netEl.innerHTML='🌐 '+(parts.length?parts.join(' · '):'rede local');
+      };
+      x.send();
+    } else {
+      netEl.innerHTML='🌐 '+(parts.length?parts.join(' · '):'rede: TV conectada');
+    }
   }
-  netInfo(); setInterval(netInfo,60000);
+  player.addEventListener('playing',function(){ setTimeout(netInfo,3000); });
 </script>
 </body>
 </html>
