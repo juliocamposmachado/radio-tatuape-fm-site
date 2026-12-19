@@ -527,13 +527,13 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         rel: 0,
         enablejsapi: 1,
         origin: window.location.origin,
-        vq: 'medium',
+        vq: 'small',
       },
       events: {
         onReady: (event) => {
           setPlayerReady(true);
           event.target.mute();
-          event.target.setPlaybackQuality('medium');
+          event.target.setPlaybackQuality('small');
           const iframe = event.target.getIframe();
           iframe.setAttribute('tabindex', '-1');
           iframe.setAttribute('aria-hidden', 'true');
@@ -572,7 +572,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             setIsPlaying(true);
             clearLoadTimeout();
             event.target.mute();
-            event.target.setPlaybackQuality('medium');
+            event.target.setPlaybackQuality('small');
             // Nasceu na batida? Se o desvio já é < 0,6s, trava o sync
             // e a transição transparente sai.
             try {
@@ -880,7 +880,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               src={albumArt}
               alt=""
               className="absolute inset-0 h-full w-full scale-110 object-cover"
-              style={{ filter: 'blur(28px) brightness(0.55)' }}
+              style={{ filter: 'blur(16px) brightness(0.55)' }}
             />
             <img
               src={albumArt}
@@ -918,8 +918,8 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             opacity: isPlaying ? 1 : 0,
             transition: 'opacity 900ms ease',
             backgroundImage:
-              'radial-gradient(rgba(0,0,0,0.34) 1px, transparent 1.4px), repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 3px)',
-            backgroundSize: '4px 4px, 100% 3px',
+              'radial-gradient(rgba(0,0,0,0.46) 1px, transparent 1.3px), repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px)',
+            backgroundSize: '3px 3px, 100% 3px',
           }}
         />
         {/* Transição sincronizando: bumper Fire Blast POR CIMA do vídeo

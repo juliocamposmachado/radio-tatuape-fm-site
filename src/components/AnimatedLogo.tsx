@@ -22,9 +22,11 @@ export default function AnimatedLogo() {
     let frame = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      // ~30fps e nada com a aba oculta: mesmo visual, metade do custo
-      // (notebook do Julio engasgava com a CPU saturada, 2026-12-19).
-      if (document.hidden || ++frame % 2 !== 0) return;
+      // ~15fps, nada com a aba oculta e nada quando o clipe cobre o
+      // logo (animar o invisivel so gasta CPU — desempenho primeiro,
+      // Julio 2026-12-19).
+      if (document.hidden || ++frame % 4 !== 0) return;
+      if (document.querySelector('[data-hero-video-playing="true"]')) return;
       const disc = discRef.current;
       const glow = glowRef.current;
       if (!disc || !glow) return;
