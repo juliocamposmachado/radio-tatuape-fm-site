@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PlasmaMusinho from './PlasmaMusinho';
 
 /**
  * Chat do DJ Musinho estilo WhatsApp (pedido do Julio, 2026-12-19).
@@ -89,6 +90,13 @@ export default function MusinhoChat() {
   const [digitando, setDigitando] = useState(false);
   const [status, setStatus] = useState('online · Rádio Tatuapé FM');
   const [humor, setHumor] = useState<Humor>('neutro');
+  // Disparos reais da esfera de plasma nesta sessão (diário dele).
+  const [disparos, setDisparos] = useState(0);
+  useEffect(() => {
+    const aoDisparar = () => setDisparos((n) => n + 1);
+    window.addEventListener('musinho:disparo', aoDisparar);
+    return () => window.removeEventListener('musinho:disparo', aoDisparar);
+  }, []);
   const fimRef = useRef<HTMLDivElement>(null);
   const ultimoEnvio = useRef(0);
   const humorTimer = useRef<number | undefined>(undefined);
@@ -241,7 +249,9 @@ export default function MusinhoChat() {
           style={{ bottom: 'calc(72px + env(safe-area-inset-bottom, 0px) + 14px)' }}
         >
           <span className="musinho-palco relative block h-16 w-16 overflow-hidden rounded-full bg-[#071018]">
-            <span className="musinho-halo absolute inset-0" aria-hidden="true" />
+            <span className="absolute inset-0" aria-hidden="true">
+              <PlasmaMusinho cor={humorInfo.cor} pensando={digitando} />
+            </span>
             {(Object.keys(SPRITES) as Humor[]).map((pose) => (
               <img
                 key={pose}
@@ -275,7 +285,9 @@ export default function MusinhoChat() {
           {/* Cabeçalho estilo WhatsApp */}
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
             <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
-              <span className="musinho-halo absolute inset-0" aria-hidden="true" />
+              <span className="absolute inset-0" aria-hidden="true">
+                <PlasmaMusinho cor={humorInfo.cor} pensando={digitando} />
+              </span>
               {(Object.keys(SPRITES) as Humor[]).map((pose) => (
                 <img
                   key={pose}
@@ -296,7 +308,9 @@ export default function MusinhoChat() {
                 />
                 {status} · {humorInfo.rotulo}
               </p>
-              <p className="truncate text-[10px] leading-tight text-white/60">Você está falando com uma IA</p>
+              <p className="truncate text-[10px] leading-tight text-white/60">
+                {disparos > 0 ? `⚡ ${disparos} disparos na esfera · ` : ''}Você está falando com uma IA
+              </p>
             </div>
             <button
               onClick={() => setAberto(false)}
