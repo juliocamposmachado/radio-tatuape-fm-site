@@ -40,8 +40,9 @@ export default function AprendizadoMusinho() {
         .then((j) => { if (vivo && j) setD(j); })
         .catch(() => {});
     buscar();
-    const t = setInterval(buscar, 120000);
-    return () => { vivo = false; clearInterval(t); };
+    const aoVoltar = () => { if (!document.hidden) buscar(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
   }, []);
   if (!d) return null;
   const maxFase = Math.max(1, ...FASES.map(([k]) => d.cognicao[k] ?? 0));

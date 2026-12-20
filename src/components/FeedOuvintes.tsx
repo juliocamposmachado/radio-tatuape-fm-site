@@ -52,17 +52,22 @@ export default function FeedOuvintes() {
   const [novaMensagem, setNovaMensagem] = useState('');
   const [novoTitulo, setNovoTitulo] = useState('');
 
+  const [todosPosts, setTodosPosts] = useState<Post[]>([]);
   const buscar = useCallback(async () => {
     try {
-      const r = await fetch(filtro ? `${BASE}/feed?comunidade=${filtro}` : `${BASE}/feed`);
+      const r = await fetch(`${BASE}/feed-estatico`);
       if (!r.ok) return;
       const j = await r.json();
-      setPosts(j.posts ?? []);
+      setTodosPosts(j.posts ?? []);
       setComunidades(j.comunidades ?? []);
     } catch {
       /* feed fora do ar: secao some sem quebrar a pagina */
     }
-  }, [filtro]);
+  }, []);
+
+  useEffect(() => {
+    setPosts(filtro ? todosPosts.filter((x) => x.comunidade === filtro) : todosPosts);
+  }, [todosPosts, filtro]);
 
   const buscarConversas = useCallback(async (uid: string) => {
     try {
@@ -80,8 +85,9 @@ export default function FeedOuvintes() {
 
   useEffect(() => {
     buscar();
-    const t = setInterval(buscar, 30000);
-    return () => clearInterval(t);
+    const aoVoltar = () => { if (!document.hidden) buscar(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
   }, [buscar]);
 
   useEffect(() => {
@@ -230,7 +236,8 @@ export default function FeedOuvintes() {
         {aviso && <p className="mt-2 text-xs text-amber-300">{aviso}</p>}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button onClick={buscar} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-zinc-200">↻ Atualizar</button>
         {['', ...comunidades].map((c) => (
           <button key={c || 'geral'} onClick={() => setFiltro(c)}
             className={`rounded-full px-3 py-1 text-xs font-semibold ${filtro === c ? 'bg-sky-500 text-white' : 'bg-white/10 text-zinc-300'}`}>
