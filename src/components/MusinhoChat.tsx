@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import PlasmaMusinho from './PlasmaMusinho';
+import PlasmaMusinhoGL from './PlasmaMusinhoGL';
 
 /**
  * Chat do DJ Musinho estilo WhatsApp (pedido do Julio, 2026-12-19).
@@ -250,7 +250,7 @@ export default function MusinhoChat() {
         >
           <span className="musinho-palco relative block h-16 w-16 overflow-hidden rounded-full bg-[#071018]">
             <span className="absolute inset-0" aria-hidden="true">
-              <PlasmaMusinho cor={humorInfo.cor} pensando={digitando} />
+              <PlasmaMusinhoGL cor={humorInfo.cor} pensando={digitando} />
             </span>
             {(Object.keys(SPRITES) as Humor[]).map((pose) => (
               <img
@@ -286,7 +286,7 @@ export default function MusinhoChat() {
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
             <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
               <span className="absolute inset-0" aria-hidden="true">
-                <PlasmaMusinho cor={humorInfo.cor} pensando={digitando} />
+                <PlasmaMusinhoGL cor={humorInfo.cor} pensando={digitando} />
               </span>
               {(Object.keys(SPRITES) as Humor[]).map((pose) => (
                 <img
