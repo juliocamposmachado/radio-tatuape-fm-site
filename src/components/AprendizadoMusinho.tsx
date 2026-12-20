@@ -17,6 +17,7 @@ type Dados = {
   estados: Record<string, number>;
   cognicao: Record<string, number>;
   decisoes_total: number;
+  perguntas?: { quando: string; pergunta: string; resposta: string }[];
 };
 
 const FASES: [string, string][] = [
@@ -110,6 +111,23 @@ export default function AprendizadoMusinho() {
           </div>
         </div>
       </div>
+      {d.perguntas && d.perguntas.length > 0 && (
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
+          <h3 className="font-semibold text-white">Perguntas do Musinho — e como respondemos</h3>
+          {d.perguntas.map((q, i) => (
+            <div key={i} className="mt-3 border-l-2 border-sky-400/60 pl-3">
+              <p className="text-sm text-zinc-100">“{q.pergunta}”</p>
+              <p className="text-[11px] text-zinc-500">{q.quando.replace('T', ' ')}</p>
+              {q.resposta && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs font-semibold text-sky-300">Ver a resposta do Julio + Muse</summary>
+                  <p className="mt-1 whitespace-pre-line text-sm text-zinc-300">{q.resposta}</p>
+                </details>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
