@@ -150,7 +150,7 @@ export default function Jukebox() {
 
   useEffect(() => {
     carregarFila();
-    const t = window.setInterval(carregarFila, 15000);
+    const t = window.setInterval(() => { if (!document.hidden) carregarFila(); }, 30000); // sem pressa, aba oculta nao chama
     return () => window.clearInterval(t);
   }, [carregarFila]);
 
@@ -274,7 +274,7 @@ export default function Jukebox() {
       } catch {
         /* mantem o ultimo estado */
       }
-    }, 5000);
+    }, 10000); // sem pressa: pedido muda em dezenas de segundos
     return () => window.clearInterval(t);
   }, [order?.id, order?.status, carregarFila]);
 

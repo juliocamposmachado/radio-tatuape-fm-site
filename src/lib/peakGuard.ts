@@ -204,6 +204,9 @@ export function correcaoEq(
   // da resposta, não cada ondulação fina da medição.
   const suave = suavizar(respostaDb);
   const alvo = mediana(suave);
+  // Alvo = curva de estúdio aprovada pelo Julio (2026-12-20): a sala do
+  // ouvinte é corrigida PARA o som de referência, não para o plano.
+  const ALVO_ESTUDIO_DB = [4, -1, 1.5, 2, 1.5, 1];
   return eqFreqs.map((freq, idx) => {
     // Banda log mais próxima da frequência do filtro.
     let melhor = 0;
@@ -219,7 +222,7 @@ export function correcaoEq(
       Math.max(0, melhor - 1),
       Math.min(n, melhor + 2),
     );
-    let ganho = alvo - media(vizinhas);
+    let ganho = alvo + (ALVO_ESTUDIO_DB[idx] ?? 0) - media(vizinhas);
     ganho = Math.max(-CORRECAO_MAX_DB, Math.min(CORRECAO_MAX_DB, ganho));
     // Teto de proteção da banda (falante sofrendo não recebe boost;
     // excesso recebe o corte protetivo no filtro mais próximo).

@@ -89,13 +89,10 @@ async function fetchLyrics(artist: string, title: string): Promise<{ lyrics: str
   const searchKey = `${artist}::${title}`.toLowerCase();
 
   if (lyricsCache.has(cacheKey)) {
-    console.log('[LYRICS] Cache hit:', cacheKey);
     return lyricsCache.get(cacheKey)!;
   }
 
   if (lyricsPromises.has(searchKey)) return lyricsPromises.get(searchKey)!;
-
-  console.log('[LYRICS] Buscando letra:', artist, '-', title);
 
   const params = new URLSearchParams({ artist, title });
   const headers: Record<string, string> = {};
@@ -111,12 +108,10 @@ async function fetchLyrics(artist: string, title: string): Promise<{ lyrics: str
         console.error('[LYRICS] Erro:', data.errorType, data.error);
       }
       if (data.lyrics && data.lyrics.trim().length > 0) {
-        console.log('[LYRICS] Letra encontrada:', data.lyrics.split('\n').length, 'linhas | synced:', data.synced, '| source:', data.source);
         const result = { lyrics: data.lyrics, synced: data.synced };
         lyricsCache.set(cacheKey, result);
         return result;
       }
-      console.log('[LYRICS] Letra não disponível');
       return null;
     })
     .catch((err) => {
@@ -170,7 +165,6 @@ export default function LyricsPlayer() {
 
   // ─── clearLyrics ───
   const clearLyrics = useCallback(() => {
-    console.log('[LYRICS] Limpando letra anterior');
     setLyrics('');
     setLyricLines([]);
     setHasTimestamps(false);
@@ -221,7 +215,6 @@ export default function LyricsPlayer() {
         setCurrentLine(index);
 
         if (index >= 0) {
-          console.log('[SYNC] Lyrics line:', index + 1, '| elapsed:', elapsed.toFixed(2) + 's');
         }
       }
 
@@ -239,16 +232,14 @@ export default function LyricsPlayer() {
     if (initialIndex >= 0) {
       lastLineRef.current = initialIndex;
       setCurrentLine(initialIndex);
-      console.log('[SYNC] Letra iniciou na linha', initialIndex + 1, '| elapsed:', elapsedNow.toFixed(2) + 's');
     }
 
     tick();
-    rafRef.current = window.setInterval(tick, 250);
+    rafRef.current = window.setInterval(tick, 500); // calibrado p/ notebook-padrao (Julio, 2026-12-20)
   }, [getTrackElapsedTime, paused, stopSync]);
 
   // ─── loadLyrics ───
   const loadLyrics = useCallback(async (artistName: string, titleName: string) => {
-    console.log('[LYRICS] Carregando letra para:', artistName, '-', titleName);
     setStatus('loading');
     setLyrics('');
     setLyricLines([]);
@@ -265,7 +256,6 @@ export default function LyricsPlayer() {
       setStatus('ready');
 
       const syncMode = hasTs ? 'synced' : 'visual';
-      console.log('[LYRICS] Modo de sincronização:', syncMode, '| timestamps:', hasTs);
 
       startSync(parsedLines, hasTs);
     } else {

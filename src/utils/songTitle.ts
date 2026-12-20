@@ -409,14 +409,6 @@ export function identifyTrack(raw: string): TrackInfo {
   if (sepResult) {
     const artist = normalizeSongTitle(sepResult.artist);
     const title = stripArtistPrefix(normalizeSongTitle(sepResult.title), artist);
-    console.log('[IDENTIFICAÇÃO]', {
-      RAW: raw,
-      ARTIST: artist,
-      TITLE: title,
-      VERSION: version,
-      SOURCE: 'separator',
-      CONFIDENCE: 'HIGH',
-    });
     return {
       artist,
       title,
@@ -433,14 +425,6 @@ export function identifyTrack(raw: string): TrackInfo {
   if (dbResult) {
     const artist = normalizeSongTitle(dbResult.artist);
     const title = normalizeSongTitle(dbResult.title);
-    console.log('[IDENTIFICAÇÃO]', {
-      RAW: raw,
-      ARTIST: artist,
-      TITLE: title,
-      VERSION: version,
-      SOURCE: 'artist_database',
-      CONFIDENCE: 'HIGH',
-    });
     return {
       artist,
       title,
@@ -457,14 +441,6 @@ export function identifyTrack(raw: string): TrackInfo {
   if (wbResult) {
     const artist = normalizeSongTitle(wbResult.artist);
     const title = normalizeSongTitle(wbResult.title);
-    console.log('[IDENTIFICAÇÃO]', {
-      RAW: raw,
-      ARTIST: artist,
-      TITLE: title,
-      VERSION: version,
-      SOURCE: 'word_boundary',
-      CONFIDENCE: 'LOW',
-    });
     return {
       artist,
       title,
@@ -478,14 +454,6 @@ export function identifyTrack(raw: string): TrackInfo {
 
   // Step 5: No split possible — treat the whole string as the title
   const title = normalizeSongTitle(cleanText);
-  console.log('[IDENTIFICAÇÃO]', {
-    RAW: raw,
-    ARTIST: '(none)',
-    TITLE: title,
-    VERSION: version,
-    SOURCE: 'metadata',
-    CONFIDENCE: 'LOW',
-  });
   return {
     artist: '',
     title,

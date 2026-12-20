@@ -119,6 +119,36 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       : '';
 
   const [allowed, setAllowed] = useState(false);
+  // Modo leve automático (Julio, 2026-12-20): a engenharia quantifica
+  // o aparelho e calibra sozinha — se os quadros estão pesados
+  // (mediana > 50ms por 5s), o clipe desliga e fica só a capa
+  // bonita, protegendo o áudio. Escolha manual guardada vence.
+  const [modoLeve, setModoLeve] = useState<boolean>(() => {
+    try { return localStorage.getItem('tatuape-modo-leve') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    let frames: number[] = [];
+    let last = performance.now();
+    let raf = 0;
+    const inicio = performance.now();
+    const tick = (t: number) => {
+      frames.push(t - last);
+      last = t;
+      if (t - inicio > 5000) {
+        const ordenados = [...frames].sort((a, b) => a - b);
+        const mediana = ordenados[Math.floor(ordenados.length / 2)] || 0;
+        if (mediana > 50 && !modoLeve) {
+          setModoLeve(true);
+          try { localStorage.setItem('tatuape-modo-leve', '1'); } catch { /* sem storage */ }
+        }
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [apiReady, setApiReady] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(
     () => typeof document === 'undefined' || !document.hidden,
@@ -176,7 +206,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     for (const c of trackKey) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return opcoes[h % opcoes.length];
   }, [activeVideoId, trackKey]);
-  const shouldPlay = allowed && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
+  const shouldPlay = allowed && !modoLeve && documentVisible && heroVisible && Boolean(activeVideoId) && !failed;
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -190,6 +220,9 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   const expectedDurationRef = useRef(0);
   // Clipe exato (fonte do MP3): dispensa o portão de duração.
   const exactClipRef = useRef(false);
+  // O site se adapta ao clipe (Julio, 2026-12-20): quadro no formato
+  // nativo do vídeo (4:3, 16:9...), fundo desfocado do próprio clipe.
+  const [clipAspect, setClipAspect] = useState(16 / 9);
   // Ajuste de sincronia do clipe exato (intro do vídeo != intro do MP3).
   const clipOffsetRef = useRef(0);
   // Grade de batidas do clipe (marcadores de ritmo medidos na VM).
@@ -486,7 +519,10 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       fallbackLoadedRef.current = false;
     }
     getTrackInfo(artist, fullTitle).then((info) => {
-      if (token === searchTokenRef.current) expectedDurationRef.current = info.duration;
+      if (token === searchTokenRef.current) {
+        expectedDurationRef.current = info.duration;
+        setClipAspect(info.aspect || 16 / 9);
+      }
     });
 
     // Primeiro o casamento exato: o vídeo de onde o MP3 foi baixado.
@@ -804,15 +840,16 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         }
         armLoadTimeout(loadedVideoRef.current);
       }
-    }, 6000);
+    }, 30000); // sem pressa: nova tentativa de clipe so a cada 30s
     return () => window.clearInterval(id);
   }, [allowed, trackKey, documentVisible, heroVisible, failed, playerReady, armLoadTimeout]);
 
   // Sincronização por ritmo: o clipe nasce encaixado numa batida
   // (startSeconds pelo tempo decorrido + offset + grade de batidas).
-  // Este vigia mede o desvio a cada 1s: sem trava, corrige acima de
-  // 0,6s (com a transição transparente por cima); travado, só corrige
-  // deriva acima de 3s. O esperado é sempre encaixado na batida.
+  // Calibra NA ENTRADA e guarda (Julio, 2026-12-20): nada de
+  // recalibrar toda hora — micro-correções a cada 2s davam pulos e
+  // excesso de informação. O vigia só confere a cada 10s e só corrige
+  // deriva grande (>3s), sob a transição transparente.
   useEffect(() => {
     const timer = window.setInterval(() => {
       const player = playerRef.current;
@@ -846,7 +883,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
         const expectedInVideo = expected % duration;
         const drift = Math.abs(current - expectedInVideo);
         setSyncDriftMs(Math.round(drift * 1000));
-        const limite = syncLockedRef.current ? 3 : 0.6;
+        const limite = 3; // calibra na entrada; só deriva grande corrige
         if (drift > limite && Date.now() >= seekCooldownUntilRef.current) {
           // Correção sob a transição transparente (pulso breve).
           if (syncLockedRef.current) {
@@ -857,7 +894,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
           }
           player.seekTo(expectedInVideo, true);
           seekCooldownUntilRef.current = Date.now() + 2500;
-        } else if (!syncLockedRef.current && drift <= 0.6) {
+        } else if (!syncLockedRef.current && drift <= 3) {
           syncLockedRef.current = true;
           setSyncLocked(true);
           setSyncPulse(false);
@@ -865,7 +902,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       } catch {
         // Player em transição: a próxima checagem corrige.
       }
-    }, 1000);
+    }, 10000);
     return () => window.clearInterval(timer);
     // snapToBeat lê ritmoRef (ref estável); sem dependência extra.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -886,7 +923,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
   const frameStyle = useMemo(() => {
     const width = size.width || window.innerWidth;
     const height = size.height || window.innerHeight;
-    const aspect = 16 / 9;
+    const aspect = clipAspect > 0.5 ? clipAspect : 16 / 9;
     // Clipe INTEIRO sempre (Julio, 2026-12-19 18:33): contain na area
     // util acima da barra do player (72px + folga), sem cortar nada do
     // original — vale para 4:3 e 16:9. O espaco que sobra e preenchido
@@ -907,7 +944,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
       left: `calc(50% + ${rail / 2}px)`,
       top: 'calc(50% - 36px)',
     };
-  }, [size]);
+  }, [size, clipAspect]);
 
   return (
     <>
@@ -940,10 +977,11 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             }}
             className="absolute inset-0 h-full w-full object-contain"
             style={{
-              // Estado "sem clipe padrão" = vídeo da casa (Julio,
-              // 2026-12-19): o loop institucional é o fundo padrão
-              // sempre que nenhum clipe padrão está tocando.
-              opacity: !isPlaying ? 1 : 0,
+              // Sem clipe padrão: a arte do álbum manda (Julio,
+              // 2026-12-20 — "só a arte do álbum, bem bonita, a mais
+              // bonita"). O loop da casa só aparece quando a faixa
+              // não tem capa nenhuma.
+              opacity: !isPlaying && !albumArt ? 1 : 0,
               transition: 'opacity 500ms ease',
               WebkitMaskImage:
                 'radial-gradient(ellipse 72% 72% at 50% 50%, black 58%, transparent 82%)',
@@ -960,9 +998,11 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
           <div
             className="absolute inset-0"
             style={{
-              // Capa só como transição curta (durante o bumper); o
-              // estado sem clipe padrão é o vídeo da casa (Julio, 18:36).
-              opacity: !isPlaying && bumperActive ? 1 : 0,
+              // Sem clipe padrão: a arte do álbum é a estrela (Julio,
+              // 2026-12-20). Fundo desfocado da própria arte, arte
+              // nítida grande ao centro com zoom lento, brilho que
+              // varre devagar e reflexo embaixo — a mais bonita.
+              opacity: !isPlaying ? 1 : 0,
               transition: 'opacity 900ms ease',
             }}
           >
@@ -970,20 +1010,47 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               src={albumArt}
               alt=""
               className="absolute inset-0 h-full w-full scale-110 object-cover"
-              style={{ filter: 'blur(16px) brightness(0.55)' }}
+              style={{ filter: 'blur(22px) brightness(0.5) saturate(1.25)' }}
             />
-            <img
-              src={albumArt}
-              alt=""
-              className="hero-cover-zoom absolute left-1/2 top-1/2 rounded-2xl shadow-2xl"
+            <div
+              className="hero-cover-zoom absolute left-1/2 top-1/2"
               style={{
-                width: 'min(46vmin, 420px)',
-                height: 'min(46vmin, 420px)',
-                objectFit: 'cover',
-                transform: 'translate(-50%, -50%)',
+                width: 'min(52vmin, 460px)',
+                height: 'min(52vmin, 460px)',
+                transform: 'translate(-50%, -54%)',
               }}
-            />
-            <style>{`@keyframes heroCoverZoom{0%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(1.07)}}.hero-cover-zoom{animation:heroCoverZoom 18s ease-in-out infinite alternate}`}</style>
+            >
+              <img
+                src={albumArt}
+                alt=""
+                className="h-full w-full rounded-2xl object-cover"
+                style={{
+                  boxShadow: '0 30px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08), 0 0 60px rgba(255,255,255,.06)',
+                }}
+              />
+              <div
+                className="hero-cover-shine pointer-events-none absolute inset-0 rounded-2xl"
+                style={{
+                  background:
+                    'linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 48%, transparent 62%)',
+                  backgroundSize: '250% 250%',
+                }}
+              />
+              <img
+                src={albumArt}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-full h-[38%] w-full rounded-2xl object-cover"
+                style={{
+                  transform: 'scaleY(-1)',
+                  opacity: 0.22,
+                  maskImage: 'linear-gradient(to top, black 0%, transparent 75%)',
+                  WebkitMaskImage: 'linear-gradient(to top, black 0%, transparent 75%)',
+                  filter: 'blur(2px)',
+                }}
+              />
+            </div>
+            <style>{`@keyframes heroCoverZoom{0%{transform:translate(-50%,-54%) scale(1)}100%{transform:translate(-50%,-54%) scale(1.06)}}.hero-cover-zoom{animation:heroCoverZoom 22s ease-in-out infinite alternate}@keyframes heroCoverShine{0%{background-position:120% 0}100%{background-position:-120% 0}}.hero-cover-shine{animation:heroCoverShine 9s ease-in-out infinite}`}</style>
           </div>
         )}
         {/* Fundo ambiente do clipe: o proprio clipe desfocado atras do

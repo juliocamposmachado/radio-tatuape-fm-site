@@ -106,10 +106,23 @@ export function iniciarAnalytics() {
     } catch {
       // sem status: heartbeat segue sem faixa
     }
+    // Sinais de satisfação (Julio, 2026-12-20): a altura que o ouvinte
+    // colocou e o tempo de tela visível dizem se o som está agradando —
+    // medidos sem interferir: só leitura passiva, com consentimento.
+    let volume: number | null = null;
+    try {
+      const el = document.querySelector('audio');
+      if (el) volume = Math.round(el.volume * 100) / 100;
+    } catch {
+      volume = null;
+    }
     registrar('heartbeat', {
       segundos: Math.round((Date.now() - inicio) / 1000),
       faixa: faixaAtual,
       inativo_s: Math.round((Date.now() - ultimaAtividade) / 1000),
+      volume,
+      visivel: !document.hidden,
+      tela_cheia: Boolean(document.fullscreenElement),
     });
     enviar();
   };

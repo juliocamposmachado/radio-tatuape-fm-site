@@ -84,15 +84,10 @@ export function SyncClockProvider({ children }: { children: ReactNode }) {
     lastTrackIdRef.current = trackId;
 
     if (!online) {
-      console.log('[SYNC] Rádio offline — relógio não iniciado');
       return;
     }
 
     const now = performance.now();
-    console.log('[SYNC] Nova música detectada');
-    console.log('[SYNC] Track ID:', trackId);
-    console.log('[SYNC] Start time:', now);
-    console.log('[SYNC] Artista:', track.artist, '| Título:', track.title);
 
     setClock({
       trackId,
@@ -122,7 +117,6 @@ export function SyncClockProvider({ children }: { children: ReactNode }) {
     setClock((c) => {
       if (!c.isPlaying || !c.startedAt) return c;
       const elapsed = (performance.now() - c.startedAt) / 1000;
-      console.log('[SYNC] Pausado em', elapsed.toFixed(2) + 's');
       return { ...c, isPlaying: false, pauseElapsed: elapsed };
     });
   }, []);
@@ -132,7 +126,6 @@ export function SyncClockProvider({ children }: { children: ReactNode }) {
     setClock((c) => {
       if (c.isPlaying || c.pauseElapsed === null) return c;
       const newStartedAt = performance.now() - c.pauseElapsed * 1000;
-      console.log('[SYNC] Retomado em', c.pauseElapsed.toFixed(2) + 's');
       return { ...c, isPlaying: true, startedAt: newStartedAt, pauseElapsed: null };
     });
   }, []);
@@ -140,14 +133,12 @@ export function SyncClockProvider({ children }: { children: ReactNode }) {
   // ─── offset setters ───
   const setLyricsOffset = useCallback((offset: number) => {
     setClock((c) => {
-      console.log('[SYNC] Lyrics offset ajustado:', offset);
       return { ...c, lyricsOffset: offset };
     });
   }, []);
 
   const setVideoOffset = useCallback((offset: number) => {
     setClock((c) => {
-      console.log('[SYNC] Video offset ajustado:', offset);
       return { ...c, videoOffset: offset };
     });
   }, []);

@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { STREAM_HTTP_URL } from '@/data/site';
 import { bandasLog, medirPicos, type MedidaPicos } from '@/lib/peakGuard';
+import { calibrarAmbienteAutonomo } from '@/lib/equalizacaoAtiva';
+import { calibracaoExistente } from '@/lib/bloquinhoMusinho';
 import {
   DEFAULT_PREFS,
   getDevice,
@@ -21,6 +23,12 @@ import {
   type NotificationChoice,
   type PresetId,
 } from '@/lib/audioSetup';
+import {
+  registrarPresetRotina,
+  registrarVisitaRotina,
+  registrarVolumeRotina,
+  volumeDeSempre,
+} from '@/lib/rotinaSom';
 
 export type PlayerStatus =
   | 'idle'
@@ -95,9 +103,11 @@ function loadPersonalEq(): { gainsDb: number[]; tetosDb: number[] | null } | nul
     const parsed = JSON.parse(raw) as { gainsDb?: unknown; tetosDb?: unknown };
     const valido = (v: unknown, maxAbs: number): v is number[] =>
       Array.isArray(v) &&
-      v.length === EQ_BANDS.length &&
+      (v.length === EQ_BANDS.length || v.length === 4) &&
       v.every((g) => typeof g === 'number' && Number.isFinite(g) && Math.abs(g) <= maxAbs);
     if (!valido(parsed.gainsDb, 6)) return null;
+    // Migração 4→6 bandas: calibração antiga ganha zeros nas bandas novas.
+    while (parsed.gainsDb.length < EQ_BANDS.length) parsed.gainsDb.push(0);
     return {
       gainsDb: parsed.gainsDb,
       tetosDb: valido(parsed.tetosDb, 12) ? parsed.tetosDb : null,
@@ -143,7 +153,9 @@ const EQ_BANDS: Array<{ type: BiquadFilterType; frequency: number; q?: number }>
   { type: 'lowshelf', frequency: 120 },
   { type: 'peaking', frequency: 500, q: 0.9 },
   { type: 'peaking', frequency: 2500, q: 0.9 },
+  { type: 'peaking', frequency: 3500, q: 1.1 },
   { type: 'highshelf', frequency: 8000 },
+  { type: 'highshelf', frequency: 12000 },
 ];
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
@@ -153,7 +165,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [audioSetup, setAudioSetup] = useState<AudioSetupPrefs | null>(() =>
     typeof window !== 'undefined' ? loadAudioSetup() : null,
   );
-  const [volume, setVolumeState] = useState(() => audioSetup?.volume ?? 0.8);
+  // Rotina do som (Julio, 2026-12-20): quem já tem rotina formada
+  // recebe "o som de sempre" — o volume habitual deste período do
+  // dia. Sem rotina, vale a configuração salva (ou o padrão).
+  const [volume, setVolumeState] = useState(
+    () =>
+      (typeof window !== 'undefined' ? volumeDeSempre() : null) ??
+      audioSetup?.volume ??
+      0.8,
+  );
+  const rotinaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    registrarVisitaRotina();
+  }, []);
   const [muted, setMuted] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupStartStep, setSetupStartStep] = useState<SetupStep>('welcome');
@@ -183,10 +207,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     typeof window !== 'undefined' ? loadGuardaPicos() : true,
   );
   const guardaRef = useRef(guardaPicos);
-  const [personalEq, setPersonalEqState] = useState<number[] | null>(() =>
-    typeof window !== 'undefined' ? (loadPersonalEq()?.gainsDb ?? null) : null,
-  );
+  const [personalEq, setPersonalEqState] = useState<number[] | null>(() => {
+    if (typeof window === 'undefined') return null;
+    // Ajuste guiado por link (?eq=6,-1,1.5,2,1.5,1): o Julio pede, o Muse
+    // manda o link, o aparelho aplica e guarda no bloquinho. So neste aparelho.
+    try {
+      const eq = new URLSearchParams(window.location.search).get('eq');
+      if (eq) {
+        const ganhos = eq.split(',').map((v) => Math.max(-6, Math.min(6, Number(v) || 0)));
+        if (ganhos.length === 6) return ganhos;
+      }
+    } catch { /* segue o guardado */ }
+    return loadPersonalEq()?.gainsDb ?? null;
+  });
   const personalEqRef = useRef<number[] | null>(personalEq);
+  const eqAtivaTentadaRef = useRef(false);
   const personalTetosRef = useRef<number[] | null>(
     typeof window !== 'undefined' ? (loadPersonalEq()?.tetosDb ?? null) : null,
   );
@@ -577,7 +612,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         analyserPre.connect(silencioPre);
         silencioPre.connect(ctx.destination);
 
+        // Proteção de falante (Julio, 2026-12-20): corta o subgrave
+        // abaixo de 45 Hz — é ele que faz o cone excursionar e
+        // "estourar" o falante em quarto fechado, sem som audível.
+        const protegeFalante = ctx.createBiquadFilter();
+        protegeFalante.type = 'highpass';
+        protegeFalante.frequency.value = 45;
+        protegeFalante.Q.value = 0.7;
         let node: AudioNode = source;
+        node.connect(protegeFalante);
+        node = protegeFalante;
         for (const filter of filters) {
           node.connect(filter);
           node = filter;
@@ -661,6 +705,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const applyPreset = useCallback(
     (preset: PresetId) => {
       presetRef.current = preset;
+      registrarPresetRotina(preset);
       updateSetupPrefs({ preset });
       applyPresetGains(preset);
       if (preset !== 'equilibrado') void ensureEq();
@@ -739,6 +784,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // AudioContext. Quem já configurou um preset volta a ouvi-lo
     // automaticamente (se o servidor liberar o CORS).
     if (presetRef.current !== 'equilibrado') void ensureEq();
+    // Equalização Ativa autônoma (Julio, 2026-12-20): na entrada,
+    // com consentimento salvo, o Musinho ouve o ambiente por ~8s
+    // usando a própria música e replica a curva do estúdio.
+    if (!eqAtivaTentadaRef.current) {
+      eqAtivaTentadaRef.current = true;
+      // Bloquinho do Musinho: se já existe calibração deste ouvinte,
+      // ela entra em uso na hora, antes de qualquer medição nova.
+      const existente = calibracaoExistente();
+      const eqLink = (() => { try { return new URLSearchParams(window.location.search).get('eq'); } catch { return null; } })();
+      if (eqLink) {
+        const ganhos = eqLink.split(',').map((v) => Math.max(-6, Math.min(6, Number(v) || 0)));
+        if (ganhos.length === 6) setPersonalEq(ganhos);
+      } else if (existente) setPersonalEq(existente.ganhos);
+      window.setTimeout(() => {
+        void calibrarAmbienteAutonomo({
+          espectroStream: () => getSpectrumBands(24),
+          aplicar: (ganhos) => setPersonalEq(ganhos),
+          volumeAudivel: () => !mutedRef.current && volumeRef.current > 0.05,
+        });
+      }, 4000);
+    }
     const ctx = audioCtxRef.current;
     if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
     if (status === 'playing') return;
@@ -766,6 +832,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const next = Math.min(1, Math.max(0, v));
     setVolumeState(next);
     if (v > 0 && muted) setMuted(false);
+    // Rotina: registra o volume que o ouvinte deixou tocando
+    // (amostra 3s depois de parar de mexer — sem rajada).
+    if (rotinaTimer.current) clearTimeout(rotinaTimer.current);
+    rotinaTimer.current = setTimeout(() => registrarVolumeRotina(next), 3000);
     // Só persiste o volume se a configuração já existe: gravar
     // antes criaria o registro e o cartão de primeira visita
     // nunca apareceria.

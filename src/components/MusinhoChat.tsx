@@ -53,7 +53,7 @@ function classificarHumor(texto: string): Humor {
 }
 
 const AVISO_IA =
-  'Este chat é direto com a inteligência artificial da Rádio Tatuapé FM, que vive dentro da nossa VM. Suas interações contribuem para o aprendizado e o crescimento dela.';
+  'Este chat é direto com o DJ Musinho, a inteligência artificial da Rádio Tatuapé FM. Ele roda 100% local, dentro da nossa VM (modelo qwen2.5:3b, sem nuvem) — por isso as respostas levam de 1 a 5 minutos e entram numa fila: ele está pensando de verdade, não quebrou! Nosso modelo tem limites — é o que a nossa VM aguenta hoje, trabalhando com o que temos. Conforme os fundos entrarem (Jukebox, apoios), a gente melhora a máquina e ele fica mais rápido e mais inteligente. Quem quiser testar e interagir, seja bem-vindo: cada conversa ensina o Musinho a cuidar melhor de você. 🎧';
 const SAUDACAO =
   'Oi! Eu sou o DJ Musinho 🎸 Pergunta da programação, pede uma música pela Jukebox ou só troca uma ideia comigo!';
 
@@ -86,8 +86,27 @@ export default function MusinhoChat() {
     return () => window.removeEventListener('musinho:abrir-chat', abrir);
   }, []);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  // Buffer da aba limitado (Julio, 2026-12-20): guarda as ultimas 24
+  // mensagens; as antigas viram um resumo compacto (contagem + assuntos)
+  // para a aba nunca encher de informacao nem pesar.
+  const compactar = (lista: Msg[]): Msg[] => {
+    const LIMITE = 24;
+    if (lista.length <= LIMITE) return lista;
+    const antigas = lista.slice(0, lista.length - LIMITE + 1);
+    const recentes = lista.slice(lista.length - LIMITE + 1);
+    const assuntos = antigas
+      .filter((m) => m.de === 'ouvinte')
+      .map((m) => m.texto.slice(0, 28))
+      .slice(-3)
+      .join(' · ');
+    return [
+      { de: 'musinho', texto: `📦 Conversa anterior resumida (${antigas.length} mensagens guardadas na minha memória${assuntos ? `: ${assuntos}…` : ''})`, hora: antigas[antigas.length - 1]?.hora || '' },
+      ...recentes,
+    ];
+  };
   const [texto, setTexto] = useState('');
   const [digitando, setDigitando] = useState(false);
+  const [filaInfo, setFilaInfo] = useState<{ posicao: number; estimativaS: number } | null>(null);
   const [status, setStatus] = useState('online · Rádio Tatuapé FM');
   const [humor, setHumor] = useState<Humor>('neutro');
   // Disparos reais da esfera de plasma nesta sessão (diário dele).
@@ -137,7 +156,7 @@ export default function MusinhoChat() {
       }
     };
     buscar();
-    const t = setInterval(buscar, 20000);
+    const t = setInterval(buscar, 30000);
     return () => {
       vivo = false;
       clearInterval(t);
@@ -173,15 +192,36 @@ export default function MusinhoChat() {
     window.clearTimeout(humorTimer.current);
     setHumor(humorPergunta);
     setTexto('');
-    setMsgs((m) => [...m, { de: 'ouvinte', texto: msg, hora: agora() }]);
+    setMsgs((m) => compactar([...m, { de: 'ouvinte', texto: msg, hora: agora() }]));
     setDigitando(true);
-    // O Musinho pensa na VM (modelo local): a resposta pode levar
-    // 1-2 min sob carga. Uma nova tentativa automática antes de desistir.
-    const tentar = async (): Promise<string> => {
-      // Timeout de 90s: conexão pendurada não trava o campo para
-      // sempre (a resposta pode levar 1–2 min sob carga).
+    // Ponte com fila (engenharia sem pressa): o pacote fecha, é enviado
+    // uma única vez e o site aguarda consultando o ticket a cada 8s —
+    // sem conexão pendurada, sem rajada de tentativas, sem perder a
+    // resposta se a geração demorar.
+    const aguardarTicket = async (ticket: string): Promise<string> => {
+      const limite = Date.now() + 12 * 60 * 1000;
+      while (Date.now() < limite) {
+        await new Promise((res) => setTimeout(res, 8000));
+        try {
+          const ctrl = new AbortController();
+          const relogio = window.setTimeout(() => ctrl.abort(), 10000);
+          try {
+            const r = await fetch(`${API}/resposta?ticket=${ticket}`, { signal: ctrl.signal });
+            const d = await r.json();
+            if (d?.pronto) return d.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸';
+            if (typeof d?.posicao === 'number') setFilaInfo({ posicao: d.posicao, estimativaS: d.estimativa_s || 150 });
+          } finally {
+            window.clearTimeout(relogio);
+          }
+        } catch {
+          // consulta falhou: espera o próximo ciclo, sem pressa
+        }
+      }
+      return 'Estou demorando mais que o normal por aqui 😅 Sua mensagem ficou guardada na minha fila — tenta de novo em alguns minutos?';
+    };
+    const enviarPacote = async (): Promise<string> => {
       const ctrl = new AbortController();
-      const relogio = window.setTimeout(() => ctrl.abort(), 90000);
+      const relogio = window.setTimeout(() => ctrl.abort(), 20000);
       try {
         const r = await fetch(API, {
           method: 'POST',
@@ -190,6 +230,7 @@ export default function MusinhoChat() {
           signal: ctrl.signal,
         });
         const d = await r.json();
+        if (d?.ticket) return aguardarTicket(d.ticket);
         return d?.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸';
       } finally {
         window.clearTimeout(relogio);
@@ -198,23 +239,24 @@ export default function MusinhoChat() {
     try {
       let resposta: string;
       try {
-        resposta = await tentar();
+        resposta = await enviarPacote();
       } catch {
-        await new Promise((res) => setTimeout(res, 4000));
-        resposta = await tentar();
+        await new Promise((res) => setTimeout(res, 6000));
+        resposta = await enviarPacote();
       }
-      setMsgs((m) => [...m, { de: 'musinho', texto: resposta, hora: agora() }]);
+      setMsgs((m) => compactar([...m, { de: 'musinho', texto: resposta, hora: agora() }]));
       setHumor('falando');
       voltarHumor(humorPergunta);
     } catch {
-      setMsgs((m) => [
+      setMsgs((m) => compactar([
         ...m,
         { de: 'musinho', texto: 'Ops, perdi a conexão com a VM por um instante 😅 Tenta de novo?', hora: agora() },
-      ]);
+      ]));
       setHumor('falando');
       voltarHumor(humorPergunta);
     } finally {
       setDigitando(false);
+      setFilaInfo(null);
     }
   }, [texto, digitando, voltarHumor]);
 
@@ -271,7 +313,7 @@ export default function MusinhoChat() {
                 src={SPRITES[pose]}
                 alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
                 aria-hidden={pose !== humorAtual}
-                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-17px] left-1/2 h-[88px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                className={`musinho-sprite musinho-pose-${humorAtual} absolute left-1/2 top-[5px] h-[150px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
                 loading="lazy"
                 draggable={false}
               />
@@ -307,7 +349,7 @@ export default function MusinhoChat() {
                   src={SPRITES[pose]}
                   alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
                   aria-hidden={pose !== humorAtual}
-                  className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-8px] left-1/2 h-[76px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                  className={`musinho-sprite musinho-pose-${humorAtual} absolute left-1/2 top-[3px] h-[142px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
                   draggable={false}
                 />
               ))}
@@ -361,7 +403,8 @@ export default function MusinhoChat() {
               </div>
             ))}
             {digitando && (
-              <div className="flex justify-start">
+              <div className="flex flex-col items-start gap-1">
+                <span className="text-[11px] text-[#667781]">{filaInfo ? `Sua resposta está na fila (posição ${filaInfo.posicao}, ~${Math.max(1, Math.round(filaInfo.estimativaS / 60))} min). Segura aí 🎧` : 'Musinho pensando na VM… pode levar 1–5 min 🧠'}</span>
                 <div className="flex items-center gap-1 rounded-lg rounded-tl-none bg-white px-3 py-2.5 shadow-sm" aria-label="Musinho digitando">
                   {[0, 1, 2].map((i) => (
                     <span

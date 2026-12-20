@@ -60,7 +60,6 @@ export default function YouTubePlayer({ transitionImage }: YouTubePlayerProps) {
 
     const elapsed = getTrackElapsedTime();
     const videoTime = elapsed + clock.videoOffset;
-    console.log('[SYNC] YouTube time:', videoTime.toFixed(2) + 's', '| elapsed:', elapsed.toFixed(2) + 's', '| offset:', clock.videoOffset);
 
     const url = buildEmbedUrl(vidId, videoTime);
     console.log('[PLAYER] Carregando embed');

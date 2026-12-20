@@ -23,6 +23,33 @@ export default function ListenOnline({ onListenLive }: ListenOnlineProps) {
           <h2 className="section-title mt-2">OUÇA A RÁDIO TATUAPÉ FM ONDE ESTIVER</h2>
         </div>
 
+        {/* Suba a gente no ranking (Julio, 2026-12-20): voto e favorito
+            nos diretórios fazem a rádio aparecer para ouvintes novos. */}
+        <div className="card-rock mt-12 p-8 text-center">
+          <h3 className="font-display text-3xl tracking-wide text-white">
+            AJUDE A RÁDIO A SUBIR NO RANKING
+          </h3>
+          <p className="mx-auto mt-2 max-w-2xl text-white/60">
+            Os diretórios de rádio mostram primeiro quem recebe votos,
+            favoritos e horas ouvidas. Um clique seu coloca a Tatuapé na
+            frente de ouvintes novos — leva 10 segundos.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a href="https://onlineradiobox.com/br/tatuape/" target="_blank" rel="noopener noreferrer" className="btn-rock-primary">
+              Votar no OnlineRadioBox
+            </a>
+            <a href="https://tunein.com/radio/Radio-Tatuape-FM-s366069/" target="_blank" rel="noopener noreferrer" className="btn-rock-ghost">
+              Favoritar no TuneIn
+            </a>
+            <a href="https://www.radio.pt/s/radio-tatuape-fm" target="_blank" rel="noopener noreferrer" className="btn-rock-ghost">
+              Ouvir no radio.pt
+            </a>
+            <a href="https://www.radio-browser.info/station/0e7df595-bdfe-4361-8c8b-5f6142613b57" target="_blank" rel="noopener noreferrer" className="btn-rock-ghost">
+              Votar no Radio Browser
+            </a>
+          </div>
+        </div>
+
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           {/* Official player */}
           <div className="card-rock flex flex-col items-center p-8 text-center">

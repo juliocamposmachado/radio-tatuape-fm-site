@@ -4,7 +4,7 @@
  * and Vercel proxy paths are retired.
  */
 export const STREAM_HTTP_URL =
-  'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
+  'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/estudio.mp3';
 
 /**
  * Chave anon do Supabase — ainda usada pelas funcoes de letras/YouTube e

@@ -15,7 +15,7 @@
 export const AUDIO_SETUP_KEY = 'tatuape-audio-setup-v1';
 
 export type DeviceId = 'fone' | 'celular' | 'caixa' | 'tv-carro';
-export type PresetId = 'equilibrado' | 'grave' | 'voz' | 'anos80';
+export type PresetId = 'equilibrado' | 'grave' | 'voz' | 'anos80' | 'quarto';
 export type SetupStatus = 'completed' | 'dismissed';
 export type NotificationChoice =
   | 'granted'
@@ -43,7 +43,7 @@ export const DEFAULT_PREFS: Omit<AudioSetupPrefs, 'status' | 'updatedAt'> = {
 };
 
 const DEVICE_IDS: DeviceId[] = ['fone', 'celular', 'caixa', 'tv-carro'];
-const PRESET_IDS: PresetId[] = ['equilibrado', 'grave', 'voz', 'anos80'];
+const PRESET_IDS: PresetId[] = ['equilibrado', 'grave', 'voz', 'anos80', 'quarto'];
 
 function isValidPrefs(raw: unknown): raw is AudioSetupPrefs {
   if (!raw || typeof raw !== 'object') return false;
@@ -91,7 +91,10 @@ export interface EqPreset {
   id: PresetId;
   label: string;
   desc: string;
-  gainsDb: [number, number, number, number];
+  // 6 bandas (Julio, 2026-12-20): grave 120 · corpo 500 · presença
+  // 2,5k · clareza 3,5k · brilho 8k · ar 12k. Filtros estáticos do
+  // navegador: custo ~zero, nada na VM.
+  gainsDb: [number, number, number, number, number, number];
   makeupDb: number;
 }
 
@@ -99,30 +102,37 @@ export const EQ_PRESETS: EqPreset[] = [
   {
     id: 'equilibrado',
     label: 'Equilibrado',
-    desc: 'O som original da rádio, sem mexer em nada.',
-    gainsDb: [0, 0, 0, 0],
+    desc: 'O som de estúdio da rádio, já regulado na fonte para todos os dispositivos.',
+    gainsDb: [0, 0, 0, 0, 0, 0],
     makeupDb: 0,
   },
   {
     id: 'grave',
     label: 'Grave reforçado',
-    desc: 'Mais peso no bumbo e no baixo. Bom para rock pesado.',
-    gainsDb: [6, 2, 0, 1],
-    makeupDb: -2,
+    desc: 'Bumbo marcado, duro e seco — bate-estaca. Bom para rock pesado.',
+    gainsDb: [7.5, -1, 0, 1, 2, 1.5],
+    makeupDb: -3,
   },
   {
     id: 'voz',
     label: 'Voz clara',
     desc: 'Realça a voz do locutor e das músicas. Bom para celular.',
-    gainsDb: [-3, 1, 5, 2],
+    gainsDb: [-3, 0, 4, 5, 2.5, 1],
     makeupDb: 0,
   },
   {
     id: 'anos80',
     label: 'Anos 80',
     desc: 'Brilho e grave no estilo da era de ouro das guitarras.',
-    gainsDb: [4, -1, 2, 5],
+    gainsDb: [4, -1, 2, 2.5, 5, 3],
     makeupDb: -1.5,
+  },
+  {
+    id: 'quarto',
+    label: 'Quarto fechado',
+    desc: 'Som de estúdio regulado banda a banda com o ouvido do Julio.',
+    gainsDb: [4, -1, 0, 0, 0, 0],
+    makeupDb: -2,
   },
 ];
 

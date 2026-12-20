@@ -13,6 +13,56 @@ interface SearchResult {
 const videoCache = new Map<string, string[]>();
 const searchPromises = new Map<string, Promise<string[]>>();
 
+// ─── Ritmo sem pressa (Julio, 2026-12-20) ──────────────────────────
+// "Tem que deixar o tempo de pedido de pesquisa maior senão a gente
+// vai ser banido": busca que voltou vazia também é lembrada (cache
+// negativo de 30 min, persistido no navegador) — faixa sem clipe não
+// vira rajada de pedidos ao YouTube a cada poucos segundos.
+const NEG_CACHE_KEY = 'tatuape-clipe-sem-resultado-v1';
+const POS_CACHE_KEY = 'tatuape-clipe-verificado-v1';
+const NEG_TTL_MS = 30 * 60 * 1000;
+
+function lerCachePersistido(chave: string): Record<string, { ids: string[]; ts: number }> {
+  try {
+    const raw = window.localStorage.getItem(chave);
+    return raw ? (JSON.parse(raw) as Record<string, { ids: string[]; ts: number }>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function gravarCachePersistido(chave: string, dados: Record<string, { ids: string[]; ts: number }>): void {
+  try {
+    window.localStorage.setItem(chave, JSON.stringify(dados));
+  } catch {
+    /* sem persistência: vale o cache em memória */
+  }
+}
+
+function cacheNegativoFresco(cacheKey: string): boolean {
+  const neg = lerCachePersistido(NEG_CACHE_KEY);
+  const item = neg[cacheKey];
+  return Boolean(item && Date.now() - item.ts < NEG_TTL_MS);
+}
+
+function lembrarResultado(cacheKey: string, ids: string[]): void {
+  if (ids.length > 0) {
+    const pos = lerCachePersistido(POS_CACHE_KEY);
+    pos[cacheKey] = { ids, ts: Date.now() };
+    gravarCachePersistido(POS_CACHE_KEY, pos);
+  } else {
+    const neg = lerCachePersistido(NEG_CACHE_KEY);
+    neg[cacheKey] = { ids: [], ts: Date.now() };
+    gravarCachePersistido(NEG_CACHE_KEY, neg);
+  }
+}
+
+function resultadoLembrado(cacheKey: string): string[] | null {
+  const pos = lerCachePersistido(POS_CACHE_KEY);
+  if (pos[cacheKey]?.ids?.length) return pos[cacheKey].ids;
+  return null;
+}
+
 
 // ─── Casamento de clipe v3 (2026-12-18) ───────────────────────────────
 //
@@ -262,6 +312,10 @@ export interface TrackInfo {
    * sincronizado (offset medido < 0,6s). Fora do padrão → vídeo da casa.
    */
   padraoOk: boolean;
+  /** Proporção real do clipe (4:3 = 1.333, 16:9 = 1.778). O site se
+   * adapta ao clipe (Julio, 2026-12-20): quadro no formato nativo,
+   * fundo desfocado do próprio clipe, nada cortado. */
+  aspect: number;
   /**
    * Clipes comprovados errados para ESTA faixa (lista de não usar,
    * clipes-rejeitados.json na VM): nunca exibir de novo.
@@ -291,7 +345,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, padraoOk: false, rejeitados: [] };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, padraoOk: false, aspect: 16 / 9, rejeitados: [] };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -306,6 +360,8 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           ritmo_bpm?: number | null;
           ritmo_fase?: number | null;
           padrao_ok?: boolean | null;
+          clipe_aprovado?: boolean | null;
+          padrao?: { sincronizado?: boolean; aspect?: number } | null;
           clipes_rejeitados?: string[] | null;
         }>;
       };
@@ -325,7 +381,16 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           typeof tr.ritmo_fase === 'number' && Number.isFinite(tr.ritmo_fase)
             ? tr.ritmo_fase
             : 0,
-        padraoOk: tr.padrao_ok === true,
+        // Regra nova (Julio, 2026-12-20): exibível = clipe exato +
+        // sincronizado, em QUALQUER formato — o site se adapta ao
+        // clipe, não o contrário.
+        padraoOk:
+          tr.padrao_ok === true ||
+          (tr.clipe_aprovado === true && tr.padrao?.sincronizado === true),
+        aspect:
+          typeof tr.padrao?.aspect === 'number' && tr.padrao.aspect > 0.5
+            ? tr.padrao.aspect
+            : 16 / 9,
         rejeitados: Array.isArray(tr.clipes_rejeitados)
           ? tr.clipes_rejeitados.filter((x) => typeof x === 'string' && isValidVideoId(x))
           : [],

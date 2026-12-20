@@ -9,6 +9,7 @@ import {
   tetosEq,
   type Anomalia,
 } from '@/lib/peakGuard';
+import { lerBloquinho } from '@/lib/bloquinhoMusinho';
 
 /**
  * Mapa de evolução acústica (ideia do Julio, 2026-12-19).
@@ -543,10 +544,13 @@ export default function MapaAcustico() {
       {estado.consent === 'sim' && (
         <div className="mt-4">
           <p className="text-xs leading-relaxed text-white/50">
-            Para medir: deixe o volume num nível confortável, o ambiente o mais silencioso
-            possível e o microfone perto de onde você costuma ouvir. O teste toca um chiado
-            (ruído rosa) por 3 segundos — a rádio pausa durante a medição e volta sozinha
-            ao terminar. Fechar este cartão no meio cancela tudo e desliga o microfone.
+            O DJ Musinho ouve o seu ambiente e replica o som equalizado nos estúdios da
+            Rádio Tatuapé FM na sua casa. Para medir: volume confortável, ambiente silencioso
+            e o microfone perto de onde você ouve. O teste toca um chiado (ruído rosa) por
+            3 segundos, compara com a curva de referência do estúdio e ajusta sozinho —
+            fica salvo neste aparelho. Depois disso, a Equalização Ativa recalibra
+            sozinha na entrada (no máximo 1× por semana, ~8 segundos usando a própria
+            música, sem pausar a rádio). Fechar este cartão no meio cancela tudo.
           </p>
           <button
             onClick={() => void medir()}
@@ -554,8 +558,24 @@ export default function MapaAcustico() {
             data-testid="mapa-medir"
             className="btn-rock-primary mt-2.5 disabled:opacity-40"
           >
-            {medindo ? 'Medindo…' : 'Medir meu som'}
+            {medindo ? 'Medindo seu ambiente…' : 'Calibrar meu ambiente — Equalização Ativa'}
           </button>
+          {(() => {
+            const bloquinho = lerBloquinho();
+            if (!bloquinho || bloquinho.anotacoes.length === 0) return null;
+            return (
+              <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-white/60">
+                  📓 Bloquinho do Musinho neste aparelho
+                </p>
+                {bloquinho.anotacoes.slice(-3).map((a) => (
+                  <p key={a.ts} className="mt-1.5 text-xs leading-relaxed text-white/70">
+                    {a.texto}
+                  </p>
+                ))}
+              </div>
+            );
+          })()}
           {medindo && (
             <button
               onClick={() => cancelarMedicao()}
