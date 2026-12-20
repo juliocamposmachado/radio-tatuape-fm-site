@@ -131,7 +131,9 @@ function PerguntaInterativa({ pergunta, quando, respostaRadio }: { pergunta: str
   const [respondeu, setRespondeu] = useState(() => {
     try { return localStorage.getItem(CHAVE_RESPONDEU) === '1'; } catch { return false; }
   });
-  const [nome, setNome] = useState('');
+  const [nome, setNome] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('tatuape-usuario-v1') || '{}').apelido ?? ''; } catch { return ''; }
+  });
   const [texto, setTexto] = useState('');
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -152,7 +154,7 @@ function PerguntaInterativa({ pergunta, quando, respostaRadio }: { pergunta: str
     try {
       const r = await fetch(API_RESPOSTAS, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, texto }),
+        body: JSON.stringify({ nome, texto, usuario_id: (() => { try { return JSON.parse(localStorage.getItem('tatuape-usuario-v1') || '{}').id ?? ''; } catch { return ''; } })() }),
       });
       const j = await r.json();
       if (j.ok) {
