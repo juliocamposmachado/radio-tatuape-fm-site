@@ -104,7 +104,7 @@ export default function Header({ onListenLive }: HeaderProps) {
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-condensed text-base font-semibold uppercase tracking-wider text-white transition hover:bg-emerald-500"
             >
               <img
-                src={`${import.meta.env.BASE_URL}musinho-avatar.jpg`}
+                src={`${import.meta.env.BASE_URL}musinho-avatar-v3.webp`}
                 alt=""
                 className="h-6 w-6 rounded-full object-cover"
                 loading="lazy"

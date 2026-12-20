@@ -140,7 +140,7 @@ export default function SideRail({ heroRecolhido, onToggleHero }: SideRailProps)
         className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:bg-emerald-600/20"
       >
         <img
-          src={`${import.meta.env.BASE_URL}musinho-avatar.jpg`}
+          src={`${import.meta.env.BASE_URL}musinho-avatar-v3.webp`}
           alt=""
           className="h-7 w-7 rounded-full object-cover ring-2 ring-emerald-500/70"
           loading="lazy"

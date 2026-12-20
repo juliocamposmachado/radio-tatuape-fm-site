@@ -10,8 +10,46 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const API = 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho';
 const BASE = import.meta.env.BASE_URL;
-const ANDAR = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `${BASE}musinho-sprites/andar-${i}.png`);
-const ACENA = [`${BASE}musinho-sprites/acenar-alto.png`, `${BASE}musinho-sprites/acenar-baixo.png`];
+
+type Humor = 'neutro' | 'animado' | 'timido' | 'pensando' | 'falando';
+
+const SPRITES: Record<Humor, string> = {
+  neutro: `${BASE}musinho-sprites-v3/neutro.webp`,
+  animado: `${BASE}musinho-sprites-v3/animado.webp`,
+  timido: `${BASE}musinho-sprites-v3/timido.webp`,
+  pensando: `${BASE}musinho-sprites-v3/pensando.webp`,
+  falando: `${BASE}musinho-sprites-v3/falando.webp`,
+};
+
+const HUMOR_INFO: Record<Humor, { cor: string; brilho: string; rotulo: string }> = {
+  neutro: { cor: '#38bdf8', brilho: 'rgba(56,189,248,.48)', rotulo: 'tranquilo' },
+  animado: { cor: '#22c55e', brilho: 'rgba(34,197,94,.52)', rotulo: 'animado' },
+  timido: { cor: '#f43f5e', brilho: 'rgba(244,63,94,.50)', rotulo: 'tímido' },
+  pensando: { cor: '#facc15', brilho: 'rgba(250,204,21,.55)', rotulo: 'pensando' },
+  falando: { cor: '#2dd4bf', brilho: 'rgba(45,212,191,.50)', rotulo: 'falando' },
+};
+
+function normalizar(texto: string) {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function classificarHumor(texto: string): Humor {
+  const t = normalizar(texto).trim();
+  if (!t) return 'neutro';
+
+  const pessoal =
+    /\b(idade|quantos anos|namora|namorado|namorada|casado|casada|mora|endereco|familia|mae|pai|irmao|irma|segredo|telefone|whatsapp pessoal|beijo|abraco)\b|voce gosta de mim|me ama|gosta de mim|onde voce mora|quem e voce de verdade/;
+  if (pessoal.test(t)) return 'timido';
+
+  const animado =
+    /\b(obrigado|obrigada|legal|incrivel|amei|parabens|show|festa|rock|musica|jukebox|programacao|grade|horario|radio|toca|pedir|pedido|quero ouvir)\b|que horas|qual musica|muito bom|boa noite|bom dia|boa tarde|oi|ola/;
+  if (animado.test(t)) return 'animado';
+
+  return 'neutro';
+}
 
 const AVISO_IA =
   'Este chat é direto com a inteligência artificial da Rádio Tatuapé FM, que vive dentro da nossa VM. Suas interações contribuem para o aprendizado e o crescimento dela.';
@@ -50,11 +88,28 @@ export default function MusinhoChat() {
   const [texto, setTexto] = useState('');
   const [digitando, setDigitando] = useState(false);
   const [status, setStatus] = useState('online · Rádio Tatuapé FM');
-  const [frame, setFrame] = useState(0);
-  const [acenando, setAcenando] = useState(false);
+  const [humor, setHumor] = useState<Humor>('neutro');
   const fimRef = useRef<HTMLDivElement>(null);
   const ultimoEnvio = useRef(0);
+  const humorTimer = useRef<number | undefined>(undefined);
   const sessao = useRef(sessaoId());
+
+  const humorAtual: Humor = digitando ? 'pensando' : humor;
+  const humorInfo = HUMOR_INFO[humorAtual];
+
+  const voltarHumor = useCallback((destino: Humor, espera = 4200) => {
+    window.clearTimeout(humorTimer.current);
+    humorTimer.current = window.setTimeout(() => setHumor(destino), espera);
+  }, []);
+
+  // Pré-carrega as cinco poses para a troca ser um crossfade, nunca um piscar.
+  useEffect(() => {
+    Object.values(SPRITES).forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+    return () => window.clearTimeout(humorTimer.current);
+  }, []);
 
   // status vivo da VM (a cada 20s, pausa com a aba oculta)
   useEffect(() => {
@@ -77,26 +132,18 @@ export default function MusinhoChat() {
     };
   }, []);
 
-  // avatar animado: acena ao abrir, depois anda no lugar (só com o painel aberto)
-  useEffect(() => {
-    if (!aberto) return;
-    setAcenando(true);
-    const fimAceno = setTimeout(() => setAcenando(false), 1400);
-    const t = setInterval(() => {
-      if (!document.hidden) setFrame((f) => f + 1);
-    }, 150);
-    return () => {
-      clearTimeout(fimAceno);
-      clearInterval(t);
-    };
-  }, [aberto]);
-
   useEffect(() => {
     fimRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [msgs, digitando, aberto]);
 
   const abrir = () => {
     setAberto(true);
+    setHumor('animado');
+    window.clearTimeout(humorTimer.current);
+    humorTimer.current = window.setTimeout(() => {
+      setHumor('falando');
+      voltarHumor('neutro', 3600);
+    }, 1300);
     if (msgs.length === 0) {
       setMsgs([
         { de: 'musinho', texto: AVISO_IA, hora: agora() },
@@ -110,6 +157,9 @@ export default function MusinhoChat() {
     if (!msg || digitando) return;
     if (Date.now() - ultimoEnvio.current < 2000) return;
     ultimoEnvio.current = Date.now();
+    const humorPergunta = classificarHumor(msg);
+    window.clearTimeout(humorTimer.current);
+    setHumor(humorPergunta);
     setTexto('');
     setMsgs((m) => [...m, { de: 'ouvinte', texto: msg, hora: agora() }]);
     setDigitando(true);
@@ -133,29 +183,52 @@ export default function MusinhoChat() {
         resposta = await tentar();
       }
       setMsgs((m) => [...m, { de: 'musinho', texto: resposta, hora: agora() }]);
+      setHumor('falando');
+      voltarHumor(humorPergunta);
     } catch {
       setMsgs((m) => [
         ...m,
         { de: 'musinho', texto: 'Ops, perdi a conexão com a VM por um instante 😅 Tenta de novo?', hora: agora() },
       ]);
+      setHumor('falando');
+      voltarHumor(humorPergunta);
     } finally {
       setDigitando(false);
     }
-  }, [texto, digitando]);
-
-  const spriteAtual = acenando ? ACENA[frame % 2] : ANDAR[frame % ANDAR.length];
+  }, [texto, digitando, voltarHumor]);
 
   return (
     <>
       <style>{`
-        @keyframes musinho-respira { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-        @keyframes musinho-pulso { 0% { box-shadow: 0 0 0 0 rgba(37,211,102,.45); } 70% { box-shadow: 0 0 0 14px rgba(37,211,102,0); } 100% { box-shadow: 0 0 0 0 rgba(37,211,102,0); } }
         @keyframes musinho-ponto { 0%,60%,100% { transform: translateY(0); opacity:.4; } 30% { transform: translateY(-4px); opacity:1; } }
-        .musinho-respira { animation: musinho-respira 2.6s ease-in-out infinite; }
-        .musinho-pulso { animation: musinho-pulso 2.2s ease-out infinite; }
+        @keyframes musinho-energia { 0%,100% { opacity:.55; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
+        @keyframes musinho-flutua { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2px); } }
         .musinho-ponto { animation: musinho-ponto 1.2s ease-in-out infinite; }
+        .musinho-palco {
+          --musinho-cor:${humorInfo.cor};
+          --musinho-brilho:${humorInfo.brilho};
+          border:2px solid var(--musinho-cor);
+          box-shadow:0 0 0 3px color-mix(in srgb, var(--musinho-cor) 24%, transparent), 0 0 22px var(--musinho-brilho), 0 10px 24px rgba(0,0,0,.28);
+          transition:border-color .5s ease, box-shadow .5s ease, background-color .5s ease;
+        }
+        .musinho-halo {
+          background:radial-gradient(circle, var(--musinho-brilho) 0%, transparent 68%);
+          animation:musinho-energia 2.4s ease-in-out infinite;
+          transition:background .5s ease;
+        }
+        .musinho-sprite {
+          filter:drop-shadow(0 0 7px var(--musinho-brilho));
+          transition:opacity .45s ease, transform .45s ease, filter .5s ease;
+          will-change:opacity, transform;
+        }
+        .musinho-pose-animado { transform:translateX(-50%) translateY(-2px) scale(1.035); }
+        .musinho-pose-timido { transform:translateX(-50%) rotate(-2deg) scale(.965); }
+        .musinho-pose-pensando { transform:translateX(-50%) rotate(1.4deg) scale(.99); }
+        .musinho-pose-falando { transform:translateX(-50%) translateY(-1px) scale(1.015); }
+        .musinho-flutua { animation:musinho-flutua 2.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .musinho-respira, .musinho-pulso, .musinho-ponto { animation: none; }
+          .musinho-ponto, .musinho-halo, .musinho-flutua { animation: none; }
+          .musinho-sprite, .musinho-palco { transition: none; }
         }
       `}</style>
 
@@ -167,13 +240,19 @@ export default function MusinhoChat() {
           className="fixed right-4 z-40 flex flex-col items-center gap-1"
           style={{ bottom: 'calc(72px + env(safe-area-inset-bottom, 0px) + 14px)' }}
         >
-          <span className="musinho-pulso block h-14 w-14 overflow-hidden rounded-full border-2 border-white shadow-xl">
-            <img
-              src={`${BASE}musinho-avatar.jpg`}
-              alt="DJ Musinho"
-              className="musinho-respira h-full w-full object-cover"
-              loading="lazy"
-            />
+          <span className="musinho-palco relative block h-16 w-16 overflow-hidden rounded-full bg-[#071018]">
+            <span className="musinho-halo absolute inset-0" aria-hidden="true" />
+            {(Object.keys(SPRITES) as Humor[]).map((pose) => (
+              <img
+                key={pose}
+                src={SPRITES[pose]}
+                alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
+                aria-hidden={pose !== humorAtual}
+                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-17px] left-1/2 h-[88px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                loading="lazy"
+                draggable={false}
+              />
+            ))}
           </span>
           <span className="rounded-full bg-[#008069] px-2 py-0.5 text-[10px] font-bold text-white shadow">
             Musinho
@@ -195,14 +274,27 @@ export default function MusinhoChat() {
         >
           {/* Cabeçalho estilo WhatsApp */}
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
-            <div className="flex h-12 w-10 shrink-0 items-end justify-center overflow-hidden rounded-lg bg-white/15">
-              <img src={spriteAtual} alt="DJ Musinho animado" className="h-12 w-auto" />
+            <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
+              <span className="musinho-halo absolute inset-0" aria-hidden="true" />
+              {(Object.keys(SPRITES) as Humor[]).map((pose) => (
+                <img
+                  key={pose}
+                  src={SPRITES[pose]}
+                  alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
+                  aria-hidden={pose !== humorAtual}
+                  className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-8px] left-1/2 h-[76px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                  draggable={false}
+                />
+              ))}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-bold leading-tight text-white">DJ Musinho</p>
               <p className="truncate text-[11px] leading-tight text-white/85">
-                <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#25D366] align-middle" />
-                {status}
+                <span
+                  className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle transition-colors duration-500"
+                  style={{ backgroundColor: humorInfo.cor, boxShadow: `0 0 8px ${humorInfo.brilho}` }}
+                />
+                {status} · {humorInfo.rotulo}
               </p>
               <p className="truncate text-[10px] leading-tight text-white/60">Você está falando com uma IA</p>
             </div>
@@ -261,7 +353,14 @@ export default function MusinhoChat() {
           <div className="flex items-center gap-2 bg-[#F0F0F0] px-2.5 py-2">
             <input
               value={texto}
-              onChange={(e) => setTexto(e.target.value.slice(0, 300))}
+              onChange={(e) => {
+                const valor = e.target.value.slice(0, 300);
+                setTexto(valor);
+                if (!digitando) {
+                  window.clearTimeout(humorTimer.current);
+                  setHumor(classificarHumor(valor));
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') enviar();
               }}
