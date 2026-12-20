@@ -31,8 +31,37 @@ export interface DisparoPlasma {
 // (faixas seguras; promoção só com revisão + sim do Julio).
 export const PLASMA_PARAMS = {
   limiarRuptura: 0.62, // campo (graves) que dispara a ruptura
-  cooldownMs: 260,
+  cooldownMs: 340, // teto de ~3 flashes/s (WCAG 2.3.1)
 };
+
+/**
+ * Estado compartilhado entre os dois motores (Canvas e WebGL) e
+ * entre instâncias (botão ↔ cabeçalho): trocar de motor não zera
+ * o diário nem gera disparo espúrio na fronteira.
+ */
+export const plasmaCompartilhado = {
+  suave: { low: 0, mid: 0, high: 0 },
+  flash: 0,
+  ultimoDisparo: 0,
+  ultimoT: 0,
+  faseAng: 0,
+  faseJit: 0,
+  faseFluxo: 0,
+};
+
+/** Suavização independente da taxa de quadros (dt em ms). */
+export function suavizarBandas(
+  alvo: { low: number; mid: number; high: number },
+  dt: number,
+) {
+  const s = plasmaCompartilhado.suave;
+  (['low', 'mid', 'high'] as const).forEach((k) => {
+    const taxa = alvo[k] > s[k] ? 0.5 : 0.12;
+    const fator = 1 - Math.pow(1 - taxa, dt / 50);
+    s[k] += (alvo[k] - s[k]) * fator;
+  });
+  return s;
+}
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -48,11 +77,25 @@ export default function PlasmaMusinho({
   const { status, getBandEnergy } = usePlayer();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const statusRef = useRef(status);
-  statusRef.current = status;
   const corRef = useRef(cor);
-  corRef.current = cor;
   const pensandoRef = useRef(pensando);
-  pensandoRef.current = pensando;
+  const desenharRef = useRef<((t: number) => void) | null>(null);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => {
+    corRef.current = cor;
+  }, [cor]);
+  useEffect(() => {
+    pensandoRef.current = pensando;
+  }, [pensando]);
+  // Movimento reduzido: quadro parado, mas redesenha (sem animar)
+  // quando cor/status mudam — nada de cor velha congelada.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      desenharRef.current?.(performance.now());
+    }
+  }, [cor, status, pensando]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,13 +112,13 @@ export default function PlasmaMusinho({
     const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const C = size / 2;
     const R = C - 1;
-    const suave = { low: 0, mid: 0, high: 0 };
-    let flash = 0;
-    let ultimoDisparo = 0;
     let raf = 0;
-    let frame = 0;
+    let ultimoDesenho = 0;
 
     const desenhar = (t: number) => {
+      const comp = plasmaCompartilhado;
+      const dt = comp.ultimoT ? Math.min(t - comp.ultimoT, 100) : 50;
+      comp.ultimoT = t;
       const tocando = statusRef.current === 'playing';
       let alvo = { low: 0.05 + 0.03 * Math.sin(t * 0.0016), mid: 0.12, high: 0.05 };
       if (tocando) {
@@ -89,15 +132,11 @@ export default function PlasmaMusinho({
         }
       }
       // Ataque rápido, queda suave: o pulso acompanha a batida sem tremer.
-      (['low', 'mid', 'high'] as const).forEach((k) => {
-        const taxa = alvo[k] > suave[k] ? 0.5 : 0.12;
-        suave[k] += (alvo[k] - suave[k]) * taxa;
-      });
-      const { low, mid, high } = suave;
+      const { low, mid, high } = suavizarBandas(alvo, dt);
 
-      if (tocando && low > PLASMA_PARAMS.limiarRuptura && t - ultimoDisparo > PLASMA_PARAMS.cooldownMs) {
-        ultimoDisparo = t;
-        flash = 1;
+      if (tocando && low > PLASMA_PARAMS.limiarRuptura && t - comp.ultimoDisparo > PLASMA_PARAMS.cooldownMs) {
+        comp.ultimoDisparo = t;
+        comp.flash = 1;
         const detalhe: DisparoPlasma = {
           graves: low,
           medios: mid,
@@ -108,10 +147,16 @@ export default function PlasmaMusinho({
         };
         window.dispatchEvent(new CustomEvent('musinho:disparo', { detail: detalhe }));
       }
-      flash *= 0.9;
+      comp.flash *= Math.pow(0.9, dt / 50);
+      const flash = comp.flash;
 
-      const corAtual = corRef.current;
+      const corBruta = corRef.current;
+      const corAtual = /^#?[0-9a-f]{6}$/i.test(corBruta.trim()) ? corBruta : '#38bdf8';
       const velocidade = pensandoRef.current ? 1.7 : 1;
+      // Fases acumuladas (integral da velocidade): mudar médios ou
+      // ligar o "pensando" acelera o giro sem saltar o padrão.
+      comp.faseAng += dt * 0.00012 * velocidade * (1 + mid);
+      comp.faseJit += dt * 0.004 * velocidade * (1 + mid * 1.6);
       ctx.clearRect(0, 0, size, size);
 
       const fundo = ctx.createRadialGradient(C, C, 2, C, C, R);
@@ -123,15 +168,21 @@ export default function PlasmaMusinho({
       ctx.arc(C, C, R, 0, Math.PI * 2);
       ctx.fill();
 
+      // Filamentos e núcleo nunca escapam do vidro da esfera.
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(C, C, R, 0, Math.PI * 2);
+      ctx.clip();
+
       const nFil = 5 + Math.round(high * 5);
       const alcance = R * (0.5 + 0.5 * mid) * (1 + flash * 0.05);
       for (let i = 0; i < nFil; i += 1) {
-        const ang = (i / nFil) * Math.PI * 2 + t * 0.00012 * velocidade * (1 + mid);
+        const ang = (i / nFil) * Math.PI * 2 + comp.faseAng;
         const pts: Array<[number, number]> = [];
         for (let s = 0; s <= 6; s += 1) {
           const rr = 4 + (alcance - 4) * (s / 6);
           const jit =
-            Math.sin(t * 0.004 * velocidade * (1 + mid * 1.6) + i * 1.7 + s * 1.35) *
+            Math.sin(comp.faseJit + i * 1.7 + s * 1.35) *
             (0.8 + s * 0.55) *
             (0.4 + mid);
           pts.push([
@@ -174,6 +225,7 @@ export default function PlasmaMusinho({
       ctx.beginPath();
       ctx.arc(C, C, cr * 2.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       // Vidro: aro + reflexo (a bolha translúcida que o Julio aprovou).
       ctx.strokeStyle = corAtual;
@@ -190,17 +242,25 @@ export default function PlasmaMusinho({
       ctx.stroke();
     };
 
+    desenharRef.current = desenhar;
     if (reduzido) {
-      desenhar(0);
-      return undefined;
+      desenhar(performance.now());
+      return () => {
+        desenharRef.current = null;
+      };
     }
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
-      if (document.hidden || ++frame % 3 !== 0) return; // ~20fps
+      // ~20fps por tempo (não por contagem): 90/120 Hz não dobra o custo.
+      if (document.hidden || t - ultimoDesenho < 50) return;
+      ultimoDesenho = t;
       desenhar(t);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      desenharRef.current = null;
+    };
   }, [getBandEnergy]);
 
   return (
@@ -209,6 +269,11 @@ export default function PlasmaMusinho({
       className={className}
       style={{ width: '100%', height: '100%' }}
       aria-hidden="true"
+      title={
+        status === 'playing'
+          ? 'Esfera de plasma do Musinho'
+          : 'Esfera de plasma do Musinho em repouso'
+      }
       data-plasma-musinho="true"
     />
   );

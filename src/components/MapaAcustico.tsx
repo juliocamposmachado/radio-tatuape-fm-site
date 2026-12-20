@@ -6,6 +6,7 @@ import {
   correcaoEq,
   detectarAnomalias,
   indicePlanicidade,
+  tetosEq,
   type Anomalia,
 } from '@/lib/peakGuard';
 
@@ -45,7 +46,18 @@ function loadEstado(): EstadoMapa {
     const parsed = JSON.parse(raw) as Partial<EstadoMapa>;
     return {
       consent: parsed.consent === 'sim' || parsed.consent === 'nao' ? parsed.consent : null,
-      historico: Array.isArray(parsed.historico) ? parsed.historico.slice(-12) : [],
+      historico: Array.isArray(parsed.historico)
+        ? parsed.historico
+            .filter(
+              (s): s is SessaoMapa =>
+                !!s &&
+                typeof s === 'object' &&
+                typeof (s as SessaoMapa).ts === 'number' &&
+                typeof (s as SessaoMapa).antes === 'number' &&
+                typeof (s as SessaoMapa).depois === 'number',
+            )
+            .slice(-12)
+        : [],
     };
   } catch {
     return { consent: null, historico: [] };
@@ -87,6 +99,7 @@ interface ResultadoMedicao {
   respostaDb: number[];
   anomalias: Anomalia[];
   correcao: number[];
+  tetos: number[];
   antes: number;
   depois: number;
 }
@@ -94,6 +107,10 @@ interface ResultadoMedicao {
 export default function MapaAcustico() {
   const {
     status,
+    play,
+    pause,
+    volume,
+    muted,
     getPeakInfo,
     getSpectrumBands,
     guardaPicos,
@@ -115,9 +132,52 @@ export default function MapaAcustico() {
   const historicoMalha = useRef<number[][]>([]);
   const ultimoCorte = useRef(0);
   const statusRef = useRef(status);
-  statusRef.current = status;
   const guardaRef = useRef(guardaPicos);
-  guardaRef.current = guardaPicos;
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => {
+    guardaRef.current = guardaPicos;
+  }, [guardaPicos]);
+  // Medição em andamento: refs para cancelar de verdade (fechar o
+  // cartão no meio para microfone e ruído na hora — nada fica ativo).
+  const medicaoRef = useRef<{
+    stream: MediaStream | null;
+    ctx: AudioContext | null;
+    fonte: AudioBufferSourceNode | null;
+    cancelado: boolean;
+    estavaTocando: boolean;
+  } | null>(null);
+  const medindoRef = useRef(false);
+  const montadoRef = useRef(true);
+
+  const cancelarMedicao = useCallback((avisar = true) => {
+    const m = medicaoRef.current;
+    if (!m) return;
+    m.cancelado = true;
+    try {
+      m.fonte?.stop();
+    } catch {
+      /* já parou */
+    }
+    m.stream?.getTracks().forEach((t) => t.stop());
+    if (m.ctx) void m.ctx.close().catch(() => undefined);
+    if (m.estavaTocando) play();
+    medicaoRef.current = null;
+    medindoRef.current = false;
+    if (montadoRef.current) {
+      setMedindo(false);
+      if (avisar) setMsgMedicao('Medição cancelada — microfone desligado.');
+    }
+  }, [play]);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+      cancelarMedicao(false);
+    };
+  }, [cancelarMedicao]);
 
   const atualizarEstado = useCallback((novo: EstadoMapa) => {
     setEstado(novo);
@@ -171,10 +231,12 @@ export default function MapaAcustico() {
           saida: info.saida.picoDb,
           clip: info.fonte.amostrasClipadas > 0,
         });
+        // Corte de verdade = redução do compressor cruzando −0,5 dB
+        // (amostrado a cada 120 ms; pico amostrado não conta cortes).
         const agora = performance.now();
         if (
           guardaRef.current &&
-          info.fonte.picoDb > -3 &&
+          info.reducaoDb < -0.5 &&
           agora - ultimoCorte.current > 400
         ) {
           ultimoCorte.current = agora;
@@ -188,100 +250,170 @@ export default function MapaAcustico() {
   }, [ensureEq, getPeakInfo, getSpectrumBands]);
 
   const medir = useCallback(async () => {
-    if (medindo) return;
+    if (medindoRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMsgMedicao(
+        'Este navegador não permite medir com microfone (precisa de conexão segura e microfone liberado). A guarda de picos continua funcionando normalmente.',
+      );
+      return;
+    }
+    if (muted || volume < 0.05) {
+      setMsgMedicao(
+        'O site está no mudo ou com volume quase zero — o chiado do teste precisa ser audível para medir. Suba o volume e tente de novo.',
+      );
+      return;
+    }
+    medindoRef.current = true;
     setMedindo(true);
     setResultado(null);
     setAplicado(false);
     setMsgMedicao('Pedindo permissão do microfone…');
-    let stream: MediaStream | null = null;
-    let ctx: AudioContext | null = null;
+    // A rádio pausa durante a medição: microfone ouvindo música +
+    // chiado não mede o falante. Retoma no fim (ou no cancelamento).
+    const estavaTocando = statusRef.current === 'playing';
+    const m = {
+      stream: null as MediaStream | null,
+      ctx: null as AudioContext | null,
+      fonte: null as AudioBufferSourceNode | null,
+      cancelado: false,
+      estavaTocando,
+    };
+    medicaoRef.current = m;
+    const encerrar = () => {
+      try {
+        m.fonte?.stop();
+      } catch {
+        /* já parou */
+      }
+      m.stream?.getTracks().forEach((t) => t.stop());
+      if (m.ctx) void m.ctx.close().catch(() => undefined);
+      if (medicaoRef.current === m) medicaoRef.current = null;
+      medindoRef.current = false;
+      if (estavaTocando) play();
+      if (montadoRef.current) setMedindo(false);
+    };
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      m.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
         },
       });
+      if (m.cancelado) return;
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
       if (!AC) throw new Error('WebAudio indisponível neste navegador.');
-      ctx = new AC();
+      const ctx = new AC();
+      m.ctx = ctx;
       await ctx.resume().catch(() => undefined);
-      const mic = ctx.createMediaStreamSource(stream);
+      if (m.cancelado) return;
+      if (ctx.state !== 'running') {
+        const erro = new Error('áudio bloqueado');
+        erro.name = 'AudioBloqueado';
+        throw erro;
+      }
+      if (estavaTocando) pause();
+      const mic = ctx.createMediaStreamSource(m.stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 4096;
       analyser.smoothingTimeConstant = 0.4;
+      analyser.minDecibels = -120;
+      analyser.maxDecibels = 0;
       mic.connect(analyser);
 
+      // Mediana temporal por banda: tosse/fala passageira não vira
+      // "resposta do falante".
       const coletar = async (ms: number): Promise<number[]> => {
-        const soma = new Array(24).fill(0) as number[];
-        let amostras = 0;
+        const amostras: number[][] = Array.from({ length: 24 }, () => []);
         const inicio = performance.now();
         while (performance.now() - inicio < ms) {
+          if (m.cancelado) break;
           const data = new Float32Array(analyser.frequencyBinCount);
           analyser.getFloatFrequencyData(data);
           const bandas = bandasLog(data, ctx.sampleRate, analyser.fftSize, 24);
-          bandas.forEach((v, i) => {
-            soma[i] += v;
-          });
-          amostras += 1;
+          bandas.forEach((v, i) => amostras[i].push(v));
           await new Promise((r) => setTimeout(r, 100));
         }
-        return soma.map((v) => v / Math.max(1, amostras));
+        return amostras.map((vals) => {
+          if (!vals.length) return -100;
+          const ordenado = [...vals].sort((a, b) => a - b);
+          return ordenado[Math.floor(ordenado.length / 2)];
+        });
       };
 
       setMsgMedicao('Medindo o silêncio do ambiente (1 segundo)…');
       const base = await coletar(900);
+      if (m.cancelado) return;
 
       setMsgMedicao('Tocando ruído rosa em volume seguro e medindo (3 segundos)…');
       const fonte = ctx.createBufferSource();
+      m.fonte = fonte;
       fonte.buffer = bufferRuidoRosa(ctx, 3.4);
       const ganho = ctx.createGain();
-      ganho.gain.value = 0.14;
+      const nivelTeste = 0.14 * volume;
+      ganho.gain.setValueAtTime(0, ctx.currentTime);
+      ganho.gain.linearRampToValueAtTime(nivelTeste, ctx.currentTime + 0.05);
       fonte.connect(ganho);
       ganho.connect(ctx.destination);
       fonte.start();
       const ruido = await coletar(3000);
+      ganho.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      await new Promise((r) => setTimeout(r, 80));
       try {
         fonte.stop();
       } catch {
         /* já parou */
       }
+      if (m.cancelado) return;
 
-      const resposta = ruido.map((v, i) => v - base[i]);
-      const medianaResposta = [...resposta].sort((a, b) => a - b)[12];
-      if (medianaResposta < 6) {
+      // Porta de qualidade: o chiado precisa chegar ao microfone
+      // bem acima do ruído do ambiente.
+      const diferencas = ruido.map((v, i) => v - base[i]);
+      const snrMediano = [...diferencas].sort((a, b) => a - b)[12];
+      if (snrMediano < 6) {
         setMsgMedicao(
           'O som do teste chegou fraco ao microfone (ambiente barulhento ou volume baixo). Aumente um pouco o volume, aproxime o microfone de onde você ouve e tente de novo.',
         );
         return;
       }
+      // Resposta por subtração de potência (o nível real do chiado
+      // em cada banda), com piso 20 dB abaixo do ambiente.
+      const resposta = ruido.map((v, i) => {
+        const potencia = Math.pow(10, v / 10) - Math.pow(10, base[i] / 10);
+        return potencia > 0 ? 10 * Math.log10(potencia) : base[i] - 20;
+      });
       const anomalias = detectarAnomalias(resposta);
       const correcao = correcaoEq(resposta, anomalias);
+      const tetos = tetosEq(anomalias);
       const antes = indicePlanicidade(resposta);
       const depois = indicePlanicidade(aplicarCorrecao(resposta, correcao));
-      setResultado({ respostaDb: resposta, anomalias, correcao, antes, depois });
+      setResultado({ respostaDb: resposta, anomalias, correcao, tetos, antes, depois });
       setMsgMedicao('Medição pronta. Nada foi enviado para fora deste aparelho.');
     } catch (err) {
+      if (m.cancelado) return;
       const nome = err instanceof Error ? err.name : '';
       setMsgMedicao(
         nome === 'NotAllowedError'
           ? 'Permissão do microfone negada. Sem ela não dá para medir — a guarda de picos continua funcionando normalmente.'
-          : 'Não consegui medir agora. Confira o microfone e tente de novo.',
+          : nome === 'NotFoundError'
+            ? 'Nenhum microfone encontrado neste aparelho. A guarda de picos continua funcionando normalmente.'
+            : nome === 'NotReadableError'
+              ? 'O microfone está ocupado por outro aplicativo. Feche o outro app e tente de novo.'
+              : nome === 'AudioBloqueado'
+                ? 'O navegador não liberou o áudio do teste. Toque na tela e tente de novo.'
+                : 'Não consegui medir agora. Confira o microfone e tente de novo.',
       );
     } finally {
-      stream?.getTracks().forEach((t) => t.stop());
-      if (ctx) void ctx.close().catch(() => undefined);
-      setMedindo(false);
+      if (!m.cancelado) encerrar();
     }
-  }, [medindo]);
+  }, [muted, volume, pause, play]);
 
   const aplicar = useCallback(() => {
     if (!resultado) return;
-    setPersonalEq(resultado.correcao);
+    setPersonalEq(resultado.correcao, resultado.tetos);
     setAplicado(true);
     atualizarEstado({
       ...estado,
@@ -324,7 +456,7 @@ export default function MapaAcustico() {
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60">
         <span>
-          Pico da fonte:{' '}
+          Pico antes do limitador:{' '}
           <strong className="text-white/90">
             {picos ? `${picos.fonte.toFixed(1)} dB` : '–'}
           </strong>
@@ -336,7 +468,8 @@ export default function MapaAcustico() {
           </strong>
         </span>
         <span>
-          Picos cortados: <strong className="text-white/90">{cortados}</strong>
+          Cortes do limitador (amostrado):{' '}
+          <strong className="text-white/90">{cortados}</strong>
         </span>
         <span>
           Clipando na fonte:{' '}
@@ -412,7 +545,8 @@ export default function MapaAcustico() {
           <p className="text-xs leading-relaxed text-white/50">
             Para medir: deixe o volume num nível confortável, o ambiente o mais silencioso
             possível e o microfone perto de onde você costuma ouvir. O teste toca um chiado
-            (ruído rosa) por 3 segundos.
+            (ruído rosa) por 3 segundos — a rádio pausa durante a medição e volta sozinha
+            ao terminar. Fechar este cartão no meio cancela tudo e desliga o microfone.
           </p>
           <button
             onClick={() => void medir()}
@@ -422,11 +556,20 @@ export default function MapaAcustico() {
           >
             {medindo ? 'Medindo…' : 'Medir meu som'}
           </button>
+          {medindo && (
+            <button
+              onClick={() => cancelarMedicao()}
+              data-testid="mapa-cancelar"
+              className="ml-2 mt-2.5 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white/60 transition hover:border-white/40"
+            >
+              Cancelar medição
+            </button>
+          )}
           {msgMedicao && <p className="mt-2 text-xs text-white/60">{msgMedicao}</p>}
 
           {resultado && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
-              <p className="text-sm font-semibold text-white/85">Diagnóstico da medição</p>
+              <p className="text-sm font-semibold text-white/85">Sinais da medição</p>
               {resultado.anomalias.length === 0 ? (
                 <p className="mt-1 text-sm text-white/60">
                   Nenhuma anomalia forte: resposta dentro do esperado para um falante
@@ -442,10 +585,13 @@ export default function MapaAcustico() {
                 </ul>
               )}
               <p className="mt-2 text-sm text-white/60">
-                Planicidade: <strong className="text-white/90">{resultado.antes}/100</strong>{' '}
-                → <strong className="text-white/90">{resultado.depois}/100</strong> com a
+                Planicidade estimada:{' '}
+                <strong className="text-white/90">{resultado.antes}/100</strong> →{' '}
+                <strong className="text-white/90">{resultado.depois}/100</strong> com a
                 correção (
                 {resultado.correcao.map((g) => `${g > 0 ? '+' : ''}${g}`).join(' · ')} dB).
+                É uma estimativa a partir da resposta medida, sem contar o preset de som
+                ativo — meça de novo depois de aplicar para ver a evolução real.
               </p>
               {!aplicado ? (
                 <div className="mt-2.5 flex flex-wrap gap-2">

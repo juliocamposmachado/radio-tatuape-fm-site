@@ -91,6 +91,7 @@ export interface Anomalia {
 }
 
 function mediana(vals: number[]): number {
+  if (!vals.length) return 0;
   const ordenado = [...vals].sort((a, b) => a - b);
   const meio = Math.floor(ordenado.length / 2);
   return ordenado.length % 2
@@ -136,7 +137,7 @@ export function detectarAnomalias(respostaDb: number[]): Anomalia[] {
         desvioDb: Math.round(desvio * 10) / 10,
         confianca: desvio >= 14 ? 'alta' : 'media',
         corteProtetivoDb: -4,
-        descricao: `Banda de ~${hz} Hz muito acima das vizinhas (+${desvio.toFixed(1)} dB): ressonância ou excesso que cansa o ouvido; corte de proteção aplicado.`,
+        descricao: `Banda de ~${hz} Hz muito acima das vizinhas (+${desvio.toFixed(1)} dB): ressonância ou excesso que cansa o ouvido; a correção aplica corte de proteção nessa região.`,
       });
     }
   }
@@ -153,7 +154,7 @@ export function detectarAnomalias(respostaDb: number[]): Anomalia[] {
       confianca: medios - agudos >= 16 ? 'alta' : 'media',
       corteProtetivoDb: 0,
       descricao:
-        'Agudos muito abaixo dos médios: tweeter fraco, desligado ou obstruído. A correção não força os agudos para não agravar um tweeter cansado.',
+        'Agudos muito abaixo dos médios: pode ser tweeter fraco, desligado ou obstruído. A correção não sobe os agudos para não agravar um tweeter cansado.',
     });
   }
   if (medios - graves >= 12) {
@@ -164,7 +165,7 @@ export function detectarAnomalias(respostaDb: number[]): Anomalia[] {
       confianca: medios - graves >= 16 ? 'alta' : 'media',
       corteProtetivoDb: 0,
       descricao:
-        'Graves muito abaixo dos médios: woofer fraco ou caixa pequena demais para a sala. A correção sobe pouco os graves para não forçar o cone.',
+        'Graves muito abaixo dos médios: pode ser woofer fraco ou caixa pequena demais para a sala. A correção não sobe os graves para não forçar o cone.',
     });
   }
 
@@ -197,11 +198,13 @@ export function correcaoEq(
   eqFreqs: number[] = EQ_FREQS_PADRAO,
 ): number[] {
   const n = respostaDb.length;
+  if (!n || !eqFreqs.length) return eqFreqs.map(() => 0);
+  const tetos = tetosEq(anomalias, eqFreqs);
   // Suaviza antes de corrigir: o EQ de 4 bandas corrige a tendência
   // da resposta, não cada ondulação fina da medição.
   const suave = suavizar(respostaDb);
   const alvo = mediana(suave);
-  return eqFreqs.map((freq) => {
+  return eqFreqs.map((freq, idx) => {
     // Banda log mais próxima da frequência do filtro.
     let melhor = 0;
     let menorDist = Infinity;
@@ -218,24 +221,57 @@ export function correcaoEq(
     );
     let ganho = alvo - media(vizinhas);
     ganho = Math.max(-CORRECAO_MAX_DB, Math.min(CORRECAO_MAX_DB, ganho));
-    // Tweeter/woofer fracos: não forçar a região que já sofre.
-    const sofre = anomalias.some(
-      (a) =>
-        (a.tipo === 'tweeter-fraco' && freq >= 4000) ||
-        (a.tipo === 'woofer-fraco' && freq <= 200),
-    );
-    if (sofre && ganho > 2) ganho = 2;
-    // Corte protetivo de excesso perto desta banda.
-    for (const a of anomalias) {
-      if (
-        a.corteProtetivoDb < 0 &&
-        Math.abs(Math.log2(a.bandaHz / freq)) < 1
-      ) {
-        ganho = Math.min(ganho, a.corteProtetivoDb);
-      }
-    }
+    // Teto de proteção da banda (falante sofrendo não recebe boost;
+    // excesso recebe o corte protetivo no filtro mais próximo).
+    ganho = Math.min(ganho, tetos[idx]);
     return Math.round(ganho * 10) / 10;
   });
+}
+
+/** Índice do filtro do EQ mais próximo (em oitavas) de uma frequência. */
+function filtroMaisProximo(freqHz: number, eqFreqs: number[]): number {
+  let melhor = 0;
+  let menorDist = Infinity;
+  eqFreqs.forEach((freq, idx) => {
+    const dist = Math.abs(Math.log2(freqHz / freq));
+    if (dist < menorDist) {
+      menorDist = dist;
+      melhor = idx;
+    }
+  });
+  return melhor;
+}
+
+/**
+ * Tetos de ganho TOTAL (preset + EQ pessoal) por banda do EQ,
+ * derivados das anomalias. Sem anomalia, o teto é 12 (o teto geral
+ * do total). Falante sofrendo (tweeter/woofer fraco) tem teto 0 —
+ * nenhum preset pode forçar a região que já sofre. Banda fraca:
+ * teto +2 com confiança alta, 0 com confiança média (pode ser nulo
+ * de sala; boost ali só gasta headroom). Excesso: teto igual ao
+ * corte protetivo, sempre no filtro mais próximo.
+ */
+export function tetosEq(
+  anomalias: Anomalia[] = [],
+  eqFreqs: number[] = EQ_FREQS_PADRAO,
+): number[] {
+  const tetos = eqFreqs.map(() => 12);
+  for (const a of anomalias) {
+    if (a.tipo === 'tweeter-fraco' || a.tipo === 'woofer-fraco') {
+      eqFreqs.forEach((freq, idx) => {
+        const regiao =
+          a.tipo === 'tweeter-fraco' ? freq >= 4000 : freq <= 200;
+        if (regiao) tetos[idx] = Math.min(tetos[idx], 0);
+      });
+    } else if (a.tipo === 'banda-fraca') {
+      const idx = filtroMaisProximo(a.bandaHz, eqFreqs);
+      tetos[idx] = Math.min(tetos[idx], a.confianca === 'alta' ? 2 : 0);
+    } else if (a.tipo === 'banda-excesso' && a.corteProtetivoDb < 0) {
+      const idx = filtroMaisProximo(a.bandaHz, eqFreqs);
+      tetos[idx] = Math.min(tetos[idx], a.corteProtetivoDb);
+    }
+  }
+  return tetos;
 }
 
 /** Índice de planicidade 0–100: 100 = resposta perfeitamente plana. */
@@ -260,6 +296,7 @@ export function aplicarCorrecao(
   eqFreqs: number[] = EQ_FREQS_PADRAO,
 ): number[] {
   const n = respostaDb.length;
+  if (!n || !eqFreqs.length) return [...respostaDb];
   return respostaDb.map((v, i) => {
     const f = Math.log2(freqDaBanda(i, n));
     const pontos = eqFreqs.map((freq, idx) => ({

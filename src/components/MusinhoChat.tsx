@@ -124,12 +124,16 @@ export default function MusinhoChat() {
     let vivo = true;
     const buscar = async () => {
       if (document.hidden) return;
+      const ctrl = new AbortController();
+      const relogio = window.setTimeout(() => ctrl.abort(), 10000);
       try {
-        const r = await fetch(`${API}/status`);
+        const r = await fetch(`${API}/status`, { signal: ctrl.signal });
         const d = await r.json();
         if (vivo && d?.status) setStatus(d.status);
       } catch {
         /* mantém o último status */
+      } finally {
+        window.clearTimeout(relogio);
       }
     };
     buscar();
@@ -174,13 +178,22 @@ export default function MusinhoChat() {
     // O Musinho pensa na VM (modelo local): a resposta pode levar
     // 1-2 min sob carga. Uma nova tentativa automática antes de desistir.
     const tentar = async (): Promise<string> => {
-      const r = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mensagem: msg, sessao: sessao.current }),
-      });
-      const d = await r.json();
-      return d?.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸';
+      // Timeout de 90s: conexão pendurada não trava o campo para
+      // sempre (a resposta pode levar 1–2 min sob carga).
+      const ctrl = new AbortController();
+      const relogio = window.setTimeout(() => ctrl.abort(), 90000);
+      try {
+        const r = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mensagem: msg, sessao: sessao.current }),
+          signal: ctrl.signal,
+        });
+        const d = await r.json();
+        return d?.resposta || 'Ops, travei um pouquinho! Tenta de novo? 🎸';
+      } finally {
+        window.clearTimeout(relogio);
+      }
     };
     try {
       let resposta: string;
@@ -284,7 +297,7 @@ export default function MusinhoChat() {
         >
           {/* Cabeçalho estilo WhatsApp */}
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
-            <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
+            <div className="musinho-palco relative h-[62px] w-[62px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" role="img" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
               <span className="absolute inset-0" aria-hidden="true">
                 <PlasmaMusinhoGL cor={humorInfo.cor} pensando={digitando} />
               </span>

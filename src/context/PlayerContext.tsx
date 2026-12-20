@@ -73,32 +73,35 @@ interface PlayerState {
   // Mapa de evolução acústica (Julio, 2026-12-19): picos reais da
   // fonte (antes do limitador) e da saída, espectro em bandas log e
   // a guarda de picos que corta excessos para proteger o falante.
-  getPeakInfo: () => { fonte: MedidaPicos; saida: MedidaPicos } | null;
+  getPeakInfo: () => { fonte: MedidaPicos; saida: MedidaPicos; reducaoDb: number } | null;
   getSpectrumBands: (nBandas?: number) => number[] | null;
   guardaPicos: boolean;
   setGuardaPicos: (ativo: boolean) => void;
   // EQ pessoal da calibração com microfone (4 bandas, ±6 dB),
-  // somado ao preset. Null = sem calibração pessoal.
+  // somado ao preset. Null = sem calibração pessoal. Os tetos são
+  // os limites de proteção por banda (falante sofrendo): o total
+  // preset+pessoal nunca passa deles.
   personalEq: number[] | null;
-  setPersonalEq: (ganhosDb: number[] | null) => void;
+  setPersonalEq: (ganhosDb: number[] | null, tetosDb?: number[] | null) => void;
 }
 
 export const EQ_PERSONAL_KEY = 'tatuape-eq-pessoal-v1';
 export const GUARDA_PICOS_KEY = 'tatuape-guarda-picos-v1';
 
-function loadPersonalEq(): number[] | null {
+function loadPersonalEq(): { gainsDb: number[]; tetosDb: number[] | null } | null {
   try {
     const raw = window.localStorage.getItem(EQ_PERSONAL_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { gainsDb?: unknown };
-    if (
-      Array.isArray(parsed.gainsDb) &&
-      parsed.gainsDb.length === 4 &&
-      parsed.gainsDb.every((g) => typeof g === 'number' && Math.abs(g) <= 6)
-    ) {
-      return parsed.gainsDb as number[];
-    }
-    return null;
+    const parsed = JSON.parse(raw) as { gainsDb?: unknown; tetosDb?: unknown };
+    const valido = (v: unknown, maxAbs: number): v is number[] =>
+      Array.isArray(v) &&
+      v.length === EQ_BANDS.length &&
+      v.every((g) => typeof g === 'number' && Number.isFinite(g) && Math.abs(g) <= maxAbs);
+    if (!valido(parsed.gainsDb, 6)) return null;
+    return {
+      gainsDb: parsed.gainsDb,
+      tetosDb: valido(parsed.tetosDb, 12) ? parsed.tetosDb : null,
+    };
   } catch {
     return null;
   }
@@ -110,6 +113,16 @@ function loadGuardaPicos(): boolean {
   } catch {
     return true;
   }
+}
+
+/** Curva do teto rígido: y = clamp(x, −limite, limite). */
+function curvaTeto(limite: number): Float32Array {
+  const curva = new Float32Array(2048);
+  for (let i = 0; i < curva.length; i += 1) {
+    const x = (i / (curva.length - 1)) * 2 - 1;
+    curva[i] = Math.max(-limite, Math.min(limite, x));
+  }
+  return curva;
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -162,15 +175,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // analisador na fonte (antes do limitador) para medir o pico real
   // que chega — a saída sozinha esconderia o excesso já cortado.
   const compressorRef = useRef<DynamicsCompressorNode | null>(null);
+  // Teto rígido de −3 dB (WaveShaper) depois do compressor: nenhum
+  // ratio finito de compressor segura o teto para entradas quentes.
+  const tetoRef = useRef<WaveShaperNode | null>(null);
   const analyserPreRef = useRef<AnalyserNode | null>(null);
   const [guardaPicos, setGuardaPicosState] = useState<boolean>(() =>
     typeof window !== 'undefined' ? loadGuardaPicos() : true,
   );
   const guardaRef = useRef(guardaPicos);
   const [personalEq, setPersonalEqState] = useState<number[] | null>(() =>
-    typeof window !== 'undefined' ? loadPersonalEq() : null,
+    typeof window !== 'undefined' ? (loadPersonalEq()?.gainsDb ?? null) : null,
   );
   const personalEqRef = useRef<number[] | null>(personalEq);
+  const personalTetosRef = useRef<number[] | null>(
+    typeof window !== 'undefined' ? (loadPersonalEq()?.tetosDb ?? null) : null,
+  );
   const eqProbeRef = useRef<Promise<EqStatus> | null>(null);
   const eqStatusRef = useRef<EqStatus>('idle');
   const presetRef = useRef<PresetId>(audioSetup?.preset ?? 'equilibrado');
@@ -314,11 +333,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const now = ctx.currentTime;
     // Rampa suave (50 ms): trocar de preset não reinicia o stream
     // nem dá clique no áudio. O EQ pessoal da calibração soma por
-    // cima do preset, com teto total de ±12 dB por banda.
+    // cima do preset, com teto total de ±12 dB por banda — e nunca
+    // acima do teto de proteção da banda (falante sofrendo: teto 0,
+    // nenhum preset força a região que já sofre).
     filters.forEach((filter, i) => {
+      const teto = personalTetosRef.current?.[i];
+      const limite = typeof teto === 'number' && Number.isFinite(teto) ? Math.min(12, teto) : 12;
       const total = Math.max(
         -12,
-        Math.min(12, preset.gainsDb[i] + (personalEqRef.current?.[i] ?? 0)),
+        Math.min(limite, preset.gainsDb[i] + (personalEqRef.current?.[i] ?? 0)),
       );
       filter.gain.setTargetAtTime(total, now, 0.05);
     });
@@ -328,20 +351,38 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   function aplicarGuardaPicos(ativo: boolean) {
     const compressor = compressorRef.current;
     if (!compressor) return;
+    const ctx = audioCtxRef.current;
+    const agora = ctx ? ctx.currentTime : 0;
+    const rampa = (param: AudioParam, valor: number) => {
+      if (ctx) param.setTargetAtTime(valor, agora, 0.03);
+      else param.value = valor;
+    };
     if (ativo) {
-      // Guarda reforçada: teto de −3 dB, ataque quase imediato.
-      compressor.threshold.value = -3;
-      compressor.knee.value = 6;
-      compressor.ratio.value = 20;
-      compressor.attack.value = 0.001;
-      compressor.release.value = 0.2;
+      // Guarda reforçada: compressor rápido + teto rígido de −3 dB
+      // no WaveShaper (0,708 = −3 dB). O compressor sozinho não
+      // segura −3 dB para entradas quentes (ratio finito, knee e
+      // ataque sem lookahead) — o teto é quem garante.
+      rampa(compressor.threshold, -3);
+      rampa(compressor.knee, 0);
+      rampa(compressor.ratio, 20);
+      rampa(compressor.attack, 0.001);
+      rampa(compressor.release, 0.2);
+      if (tetoRef.current) {
+        tetoRef.current.curve = curvaTeto(0.708);
+        tetoRef.current.oversample = '4x';
+      }
     } else {
-      // Comportamento original: só segura o reforço dos presets.
-      compressor.threshold.value = -14;
-      compressor.knee.value = 24;
-      compressor.ratio.value = 12;
-      compressor.attack.value = 0.003;
-      compressor.release.value = 0.25;
+      // Comportamento original: só segura o reforço dos presets,
+      // sem teto rígido (curva identidade).
+      rampa(compressor.threshold, -14);
+      rampa(compressor.knee, 24);
+      rampa(compressor.ratio, 12);
+      rampa(compressor.attack, 0.003);
+      rampa(compressor.release, 0.25);
+      if (tetoRef.current) {
+        tetoRef.current.curve = curvaTeto(1);
+        tetoRef.current.oversample = 'none';
+      }
     }
   }
 
@@ -356,27 +397,45 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     aplicarGuardaPicos(ativo);
   }, []);
 
-  const setPersonalEq = useCallback((ganhosDb: number[] | null) => {
-    const limpo =
-      ganhosDb && ganhosDb.length === EQ_BANDS.length
+  const setPersonalEq = useCallback(
+    (ganhosDb: number[] | null, tetosDb?: number[] | null) => {
+      // Entrada inválida (NaN, tamanho errado) é ignorada sem apagar
+      // a calibração salva; só null explícito remove.
+      if (ganhosDb !== null) {
+        const valido =
+          ganhosDb.length === EQ_BANDS.length &&
+          ganhosDb.every((g) => Number.isFinite(g));
+        if (!valido) return;
+      }
+      const limpo = ganhosDb
         ? ganhosDb.map((g) => Math.max(-6, Math.min(6, g)))
         : null;
-    personalEqRef.current = limpo;
-    setPersonalEqState(limpo);
-    try {
-      if (limpo) {
-        window.localStorage.setItem(
-          EQ_PERSONAL_KEY,
-          JSON.stringify({ gainsDb: limpo, updatedAt: Date.now() }),
-        );
-      } else {
-        window.localStorage.removeItem(EQ_PERSONAL_KEY);
+      const tetos =
+        limpo &&
+        tetosDb &&
+        tetosDb.length === EQ_BANDS.length &&
+        tetosDb.every((t) => Number.isFinite(t))
+          ? tetosDb.map((t) => Math.max(-12, Math.min(12, t)))
+          : null;
+      personalEqRef.current = limpo;
+      personalTetosRef.current = tetos;
+      setPersonalEqState(limpo);
+      try {
+        if (limpo) {
+          window.localStorage.setItem(
+            EQ_PERSONAL_KEY,
+            JSON.stringify({ gainsDb: limpo, tetosDb: tetos, updatedAt: Date.now() }),
+          );
+        } else {
+          window.localStorage.removeItem(EQ_PERSONAL_KEY);
+        }
+      } catch {
+        /* sem persistência: vale só nesta sessão */
       }
-    } catch {
-      /* sem persistência: vale só nesta sessão */
-    }
-    applyPresetGains(presetRef.current);
-  }, []);
+      applyPresetGains(presetRef.current);
+    },
+    [],
+  );
 
   const getPeakInfo = useCallback(() => {
     const pre = analyserPreRef.current;
@@ -386,7 +445,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const bufPost = new Float32Array(post.fftSize);
     pre.getFloatTimeDomainData(bufPre);
     post.getFloatTimeDomainData(bufPost);
-    return { fonte: medirPicos(bufPre), saida: medirPicos(bufPost) };
+    // Redução real do compressor (dB, ≤ 0): é ela que diz quando o
+    // limitador está cortando — pico amostrado não conta cortes.
+    const reducaoDb = compressorRef.current?.reduction ?? 0;
+    return { fonte: medirPicos(bufPre), saida: medirPicos(bufPost), reducaoDb };
   }, []);
 
   const getSpectrumBands = useCallback((nBandas = 24) => {
@@ -497,23 +559,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // de picos ativa (mapa acústico), vira limitador de verdade:
         // teto em −3 dB para proteger ouvido e falante de transientes.
         const compressor = ctx.createDynamicsCompressor();
+        // Teto rígido de −3 dB (guarda ativa): o WaveShaper segura
+        // o que o compressor, com ratio finito, deixaria passar.
+        const teto = ctx.createWaveShaper();
         const makeup = ctx.createGain();
         const volumeGain = ctx.createGain();
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 2048;
-        // Analisador da fonte: ramo de medição antes do limitador
-        // (não vai para a saída; só observa o pico que chega).
+        // Analisador pré-limitador: mede o pico que o limitador
+        // realmente recebe (depois do EQ, não na fonte crua). O
+        // ganho zero para a saída garante processamento também no
+        // Safari/iOS, que pode ignorar analisador fora do grafo.
         const analyserPre = ctx.createAnalyser();
         analyserPre.fftSize = 2048;
-        source.connect(analyserPre);
+        const silencioPre = ctx.createGain();
+        silencioPre.gain.value = 0;
+        analyserPre.connect(silencioPre);
+        silencioPre.connect(ctx.destination);
 
         let node: AudioNode = source;
         for (const filter of filters) {
           node.connect(filter);
           node = filter;
         }
+        node.connect(analyserPre);
         node.connect(compressor);
-        compressor.connect(makeup);
+        compressor.connect(teto);
+        teto.connect(makeup);
         makeup.connect(volumeGain);
         volumeGain.connect(analyser);
         analyser.connect(ctx.destination);
@@ -523,6 +595,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         volumeGainRef.current = volumeGain;
         analyserRef.current = analyser;
         compressorRef.current = compressor;
+        tetoRef.current = teto;
         analyserPreRef.current = analyserPre;
         aplicarGuardaPicos(guardaRef.current);
       } else {
