@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
  * Musinho e Aprendizado (pedido do Julio, 2026-12-20): exibe, divididos,
@@ -115,19 +115,92 @@ export default function AprendizadoMusinho() {
         <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
           <h3 className="font-semibold text-white">Perguntas do Musinho — e como respondemos</h3>
           {d.perguntas.map((q, i) => (
-            <div key={i} className="mt-3 border-l-2 border-sky-400/60 pl-3">
-              <p className="text-sm text-zinc-100">“{q.pergunta}”</p>
-              <p className="text-[11px] text-zinc-500">{q.quando.replace('T', ' ')}</p>
-              {q.resposta && (
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-xs font-semibold text-sky-300">Ver a resposta do Julio + Muse</summary>
-                  <p className="mt-1 whitespace-pre-line text-sm text-zinc-300">{q.resposta}</p>
-                </details>
-              )}
-            </div>
+            <PerguntaInterativa key={i} pergunta={q.pergunta} quando={q.quando} respostaRadio={q.resposta} />
           ))}
         </div>
       )}
     </section>
   );
 }
+const API_RESPOSTAS = 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho/pergunta-respostas';
+const CHAVE_RESPONDEU = 'tatuape-respondeu-pergunta-musinho-v1';
+
+type RespostaOuvinte = { id: string; autor: string; texto: string; ts: number };
+
+function PerguntaInterativa({ pergunta, quando, respostaRadio }: { pergunta: string; quando: string; respostaRadio: string }) {
+  const [respondeu, setRespondeu] = useState(() => {
+    try { return localStorage.getItem(CHAVE_RESPONDEU) === '1'; } catch { return false; }
+  });
+  const [nome, setNome] = useState('');
+  const [texto, setTexto] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [respostas, setRespostas] = useState<RespostaOuvinte[]>([]);
+
+  const buscarRespostas = useCallback(async () => {
+    try {
+      const r = await fetch(API_RESPOSTAS);
+      if (r.ok) setRespostas((await r.json()).respostas ?? []);
+    } catch { /* sem respostas ainda */ }
+  }, []);
+
+  useEffect(() => { if (respondeu) buscarRespostas(); }, [respondeu, buscarRespostas]);
+
+  const enviar = async () => {
+    if (enviando) return;
+    setEnviando(true); setAviso('');
+    try {
+      const r = await fetch(API_RESPOSTAS, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, texto }),
+      });
+      const j = await r.json();
+      if (j.ok) {
+        try { localStorage.setItem(CHAVE_RESPONDEU, '1'); } catch { /* segue sem guardar */ }
+        setRespondeu(true); buscarRespostas();
+      } else setAviso(j.erro ?? 'Nao consegui enviar agora.');
+    } catch { setAviso('Fora do ar agora. Tenta de novo em instantes.'); }
+    finally { setEnviando(false); }
+  };
+
+  return (
+    <div className="mt-3 border-l-2 border-sky-400/60 pl-3">
+      <p className="text-sm text-zinc-100">“{pergunta}”</p>
+      <p className="text-[11px] text-zinc-500">{quando.replace('T', ' ')}</p>
+      {!respondeu ? (
+        <div className="mt-2 rounded-lg bg-black/30 p-3">
+          <p className="text-sm font-semibold text-white">Qual a sua resposta? Qual resposta você daria?</p>
+          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome ou apelido" maxLength={30}
+            className="mt-2 w-full rounded-lg bg-black/40 px-3 py-2 text-sm text-white placeholder:text-zinc-500" />
+          <textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreve a sua resposta para o Musinho…" maxLength={500} rows={3}
+            className="mt-2 w-full rounded-lg bg-black/40 px-3 py-2 text-sm text-white placeholder:text-zinc-500" />
+          <button onClick={enviar} disabled={enviando || !nome.trim() || texto.trim().length < 3}
+            className="mt-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+            {enviando ? 'Enviando…' : 'Responder e ver a resposta da rádio'}
+          </button>
+          {aviso && <p className="mt-2 text-xs text-amber-300">{aviso}</p>}
+        </div>
+      ) : (
+        <div className="mt-2">
+          {respostaRadio && (
+            <details open className="rounded-lg bg-black/30 p-3">
+              <summary className="cursor-pointer text-xs font-semibold text-sky-300">A resposta que a rádio deu (Julio + Muse)</summary>
+              <p className="mt-1 whitespace-pre-line text-sm text-zinc-300">{respostaRadio}</p>
+            </details>
+          )}
+          {respostas.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-zinc-300">O que os ouvintes responderam:</p>
+              <div className="mt-1 space-y-1">
+                {respostas.map((r) => (
+                  <p key={r.id} className="text-sm text-zinc-300"><span className="font-semibold text-white">{r.autor}:</span> {r.texto}</p>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
