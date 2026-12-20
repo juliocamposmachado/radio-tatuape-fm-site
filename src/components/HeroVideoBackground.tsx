@@ -1098,7 +1098,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
 
       {/* Cards de fim de clipe (estilo tela final do YouTube) */}
       {showCards && activeVideoId && (
-        <div className="absolute inset-x-0 bottom-12 z-[4] flex justify-center px-3">
+        <div className="absolute inset-x-0 bottom-[84px] z-[5] flex justify-center px-3">
           <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
             <a
               href={`https://www.youtube.com/watch?v=${activeVideoId}`}
