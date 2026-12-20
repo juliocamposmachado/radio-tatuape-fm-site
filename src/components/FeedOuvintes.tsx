@@ -94,6 +94,13 @@ export default function FeedOuvintes() {
     if (usuario) buscarConversas(usuario.id);
   }, [usuario, buscarConversas]);
 
+  const aguardandoMusinho = mensagens.length > 0 && mensagens[mensagens.length - 1].de === 'ouvinte';
+  useEffect(() => {
+    if (!usuario || !conversaAtiva || !aguardandoMusinho) return;
+    const t = setInterval(() => buscarMensagens(usuario.id, conversaAtiva), 8000);
+    return () => clearInterval(t);
+  }, [usuario, conversaAtiva, aguardandoMusinho, buscarMensagens]);
+
   const guardarUsuario = (u: Usuario) => {
     try { localStorage.setItem(CHAVE_USUARIO, JSON.stringify(u)); } catch { /* segue em memoria */ }
     setUsuario(u);
@@ -291,8 +298,12 @@ export default function FeedOuvintes() {
                   <div className="max-h-48 space-y-1 overflow-y-auto">
                     {mensagens.length === 0 && <p className="text-xs text-zinc-500">Conversa vazia. Escreve a primeira mensagem — ela fica guardada no seu perfil.</p>}
                     {mensagens.map((m, i) => (
-                      <p key={i} className="text-sm text-zinc-200"><span className="text-[10px] text-zinc-500">{hora(m.ts)}</span> {m.texto}</p>
+                      <p key={i} className="text-sm text-zinc-200">
+                        <span className="text-[10px] text-zinc-500">{hora(m.ts)}</span>{' '}
+                        <span className={`font-semibold ${m.de === 'musinho' ? 'text-emerald-300' : 'text-sky-300'}`}>{m.de === 'musinho' ? 'DJ Musinho' : 'Você'}:</span> {m.texto}
+                      </p>
                     ))}
+                    {aguardandoMusinho && <p className="text-xs text-amber-300">Musinho pensando na VM… pode levar 1–5 min 🎸</p>}
                   </div>
                   <div className="mt-2 flex gap-2">
                     <input value={novaMensagem} onChange={(e) => setNovaMensagem(e.target.value)} placeholder="Sua mensagem…" maxLength={500}
