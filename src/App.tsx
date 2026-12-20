@@ -30,6 +30,7 @@ import MiniPlayer from '@/components/MiniPlayer';
 // montado só depois do áudio/clipe — nunca bloqueia o play.
 const MusinhoChat = React.lazy(() => import('@/components/MusinhoChat'));
 const AprendizadoMusinho = React.lazy(() => import('@/components/AprendizadoMusinho'));
+const FeedOuvintes = React.lazy(() => import('@/components/FeedOuvintes'));
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
@@ -135,6 +136,7 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
         <ListenStrip />        <Jukebox />        <NewsSection />        <RequestSong />        <PromoSection />
 
         <React.Suspense fallback={null}><AprendizadoMusinho /></React.Suspense>
+        <React.Suspense fallback={null}><FeedOuvintes /></React.Suspense>
         <Genres />
 
         {/* YouTube auto-player + Lyrics section */}
