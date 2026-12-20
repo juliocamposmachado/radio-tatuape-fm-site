@@ -29,6 +29,7 @@ import LeadCaptureStep, {
   consentDecidido,
   registrarConsentimento,
 } from './LeadCaptureStep';
+import MapaAcustico from './MapaAcustico';
 
 const DEVICE_ICONS: Record<DeviceId, typeof Headphones> = {
   fone: Headphones,
@@ -463,6 +464,8 @@ export default function AudioSetup() {
                 </div>
 
                 <div className="mt-4">{eqNote}</div>
+
+                <MapaAcustico />
 
                 <div className="mt-6 flex items-center justify-between gap-3">
                   <button

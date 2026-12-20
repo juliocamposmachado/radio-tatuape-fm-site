@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { STREAM_HTTP_URL } from '@/data/site';
+import { bandasLog, medirPicos, type MedidaPicos } from '@/lib/peakGuard';
 import {
   DEFAULT_PREFS,
   getDevice,
@@ -69,6 +70,46 @@ interface PlayerState {
   // Energia do áudio por banda (0–255), para visuais que pulsam com a
   // música. Null quando a cadeia WebAudio ainda não está ativa.
   getBandEnergy: () => { low: number; mid: number; presence: number; high: number } | null;
+  // Mapa de evolução acústica (Julio, 2026-12-19): picos reais da
+  // fonte (antes do limitador) e da saída, espectro em bandas log e
+  // a guarda de picos que corta excessos para proteger o falante.
+  getPeakInfo: () => { fonte: MedidaPicos; saida: MedidaPicos } | null;
+  getSpectrumBands: (nBandas?: number) => number[] | null;
+  guardaPicos: boolean;
+  setGuardaPicos: (ativo: boolean) => void;
+  // EQ pessoal da calibração com microfone (4 bandas, ±6 dB),
+  // somado ao preset. Null = sem calibração pessoal.
+  personalEq: number[] | null;
+  setPersonalEq: (ganhosDb: number[] | null) => void;
+}
+
+export const EQ_PERSONAL_KEY = 'tatuape-eq-pessoal-v1';
+export const GUARDA_PICOS_KEY = 'tatuape-guarda-picos-v1';
+
+function loadPersonalEq(): number[] | null {
+  try {
+    const raw = window.localStorage.getItem(EQ_PERSONAL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { gainsDb?: unknown };
+    if (
+      Array.isArray(parsed.gainsDb) &&
+      parsed.gainsDb.length === 4 &&
+      parsed.gainsDb.every((g) => typeof g === 'number' && Math.abs(g) <= 6)
+    ) {
+      return parsed.gainsDb as number[];
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function loadGuardaPicos(): boolean {
+  try {
+    return window.localStorage.getItem(GUARDA_PICOS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -117,6 +158,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const makeupGainRef = useRef<GainNode | null>(null);
   const volumeGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  // Mapa acústico: compressor guardado para a guarda de picos e um
+  // analisador na fonte (antes do limitador) para medir o pico real
+  // que chega — a saída sozinha esconderia o excesso já cortado.
+  const compressorRef = useRef<DynamicsCompressorNode | null>(null);
+  const analyserPreRef = useRef<AnalyserNode | null>(null);
+  const [guardaPicos, setGuardaPicosState] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? loadGuardaPicos() : true,
+  );
+  const guardaRef = useRef(guardaPicos);
+  const [personalEq, setPersonalEqState] = useState<number[] | null>(() =>
+    typeof window !== 'undefined' ? loadPersonalEq() : null,
+  );
+  const personalEqRef = useRef<number[] | null>(personalEq);
   const eqProbeRef = useRef<Promise<EqStatus> | null>(null);
   const eqStatusRef = useRef<EqStatus>('idle');
   const presetRef = useRef<PresetId>(audioSetup?.preset ?? 'equilibrado');
@@ -259,12 +313,90 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const preset = getPreset(presetId);
     const now = ctx.currentTime;
     // Rampa suave (50 ms): trocar de preset não reinicia o stream
-    // nem dá clique no áudio.
+    // nem dá clique no áudio. O EQ pessoal da calibração soma por
+    // cima do preset, com teto total de ±12 dB por banda.
     filters.forEach((filter, i) => {
-      filter.gain.setTargetAtTime(preset.gainsDb[i], now, 0.05);
+      const total = Math.max(
+        -12,
+        Math.min(12, preset.gainsDb[i] + (personalEqRef.current?.[i] ?? 0)),
+      );
+      filter.gain.setTargetAtTime(total, now, 0.05);
     });
     makeup.gain.setTargetAtTime(Math.pow(10, preset.makeupDb / 20), now, 0.05);
   }
+
+  function aplicarGuardaPicos(ativo: boolean) {
+    const compressor = compressorRef.current;
+    if (!compressor) return;
+    if (ativo) {
+      // Guarda reforçada: teto de −3 dB, ataque quase imediato.
+      compressor.threshold.value = -3;
+      compressor.knee.value = 6;
+      compressor.ratio.value = 20;
+      compressor.attack.value = 0.001;
+      compressor.release.value = 0.2;
+    } else {
+      // Comportamento original: só segura o reforço dos presets.
+      compressor.threshold.value = -14;
+      compressor.knee.value = 24;
+      compressor.ratio.value = 12;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.25;
+    }
+  }
+
+  const setGuardaPicos = useCallback((ativo: boolean) => {
+    guardaRef.current = ativo;
+    setGuardaPicosState(ativo);
+    try {
+      window.localStorage.setItem(GUARDA_PICOS_KEY, ativo ? 'on' : 'off');
+    } catch {
+      /* sem persistência: vale só nesta sessão */
+    }
+    aplicarGuardaPicos(ativo);
+  }, []);
+
+  const setPersonalEq = useCallback((ganhosDb: number[] | null) => {
+    const limpo =
+      ganhosDb && ganhosDb.length === EQ_BANDS.length
+        ? ganhosDb.map((g) => Math.max(-6, Math.min(6, g)))
+        : null;
+    personalEqRef.current = limpo;
+    setPersonalEqState(limpo);
+    try {
+      if (limpo) {
+        window.localStorage.setItem(
+          EQ_PERSONAL_KEY,
+          JSON.stringify({ gainsDb: limpo, updatedAt: Date.now() }),
+        );
+      } else {
+        window.localStorage.removeItem(EQ_PERSONAL_KEY);
+      }
+    } catch {
+      /* sem persistência: vale só nesta sessão */
+    }
+    applyPresetGains(presetRef.current);
+  }, []);
+
+  const getPeakInfo = useCallback(() => {
+    const pre = analyserPreRef.current;
+    const post = analyserRef.current;
+    if (!pre || !post) return null;
+    const bufPre = new Float32Array(pre.fftSize);
+    const bufPost = new Float32Array(post.fftSize);
+    pre.getFloatTimeDomainData(bufPre);
+    post.getFloatTimeDomainData(bufPost);
+    return { fonte: medirPicos(bufPre), saida: medirPicos(bufPost) };
+  }, []);
+
+  const getSpectrumBands = useCallback((nBandas = 24) => {
+    const analyser = analyserRef.current;
+    const ctx = audioCtxRef.current;
+    if (!analyser || !ctx) return null;
+    const data = new Float32Array(analyser.frequencyBinCount);
+    analyser.getFloatFrequencyData(data);
+    return bandasLog(data, ctx.sampleRate, analyser.fftSize, nBandas);
+  }, []);
 
   function syncVolumeToGraph() {
     const ctx = audioCtxRef.current;
@@ -361,17 +493,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           return filter;
         });
         // Limitador de segurança: segura picos quando o preset
-        // reforça graves/brilho, para não distorcer.
+        // reforça graves/brilho, para não distorcer. Com a guarda
+        // de picos ativa (mapa acústico), vira limitador de verdade:
+        // teto em −3 dB para proteger ouvido e falante de transientes.
         const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.value = -14;
-        compressor.knee.value = 24;
-        compressor.ratio.value = 12;
-        compressor.attack.value = 0.003;
-        compressor.release.value = 0.25;
         const makeup = ctx.createGain();
         const volumeGain = ctx.createGain();
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 2048;
+        // Analisador da fonte: ramo de medição antes do limitador
+        // (não vai para a saída; só observa o pico que chega).
+        const analyserPre = ctx.createAnalyser();
+        analyserPre.fftSize = 2048;
+        source.connect(analyserPre);
 
         let node: AudioNode = source;
         for (const filter of filters) {
@@ -388,6 +522,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         makeupGainRef.current = makeup;
         volumeGainRef.current = volumeGain;
         analyserRef.current = analyser;
+        compressorRef.current = compressor;
+        analyserPreRef.current = analyserPre;
+        aplicarGuardaPicos(guardaRef.current);
       } else {
         // Cadeia já existia (elemento trocou): religa a fonte nova.
         source.connect(filtersRef.current[0]);
@@ -665,6 +802,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       eqStatus,
       ensureEq,
       getBandEnergy,
+      getPeakInfo,
+      getSpectrumBands,
+      guardaPicos,
+      setGuardaPicos,
+      personalEq,
+      setPersonalEq,
     }),
     // play/pause/toggle/setVolume/toggleMute/retry são recriadas a
     // cada render (como no código original); o memo aqui só evita
@@ -686,6 +829,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       applyPreset,
       setNotificationChoice,
       ensureEq,
+      guardaPicos,
+      personalEq,
     ],
   );
 
