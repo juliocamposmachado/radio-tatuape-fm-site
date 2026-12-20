@@ -59,7 +59,10 @@ function ChatDeferred() {
   useEffect(() => {
     const id = window.setTimeout(() => setPronto(true), 2500);
     // Clique na barra lateral/menu antes do idle: monta já e reabre.
+    let montado = false;
     const abrirJa = () => {
+      if (montado) return; // depois de montado, quem abre é o próprio chat
+      montado = true;
       setPronto(true);
       window.setTimeout(
         () => window.dispatchEvent(new CustomEvent('musinho:abrir-chat')),

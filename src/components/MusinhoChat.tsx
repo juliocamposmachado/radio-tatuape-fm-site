@@ -80,8 +80,10 @@ export default function MusinhoChat() {
   const [aberto, setAberto] = useState(false);
 
   // Entrada pela barra lateral / menu mobile (Julio, 2026-12-19 19:23).
+  const fechadoEm = useRef(0);
   useEffect(() => {
-    const abrir = () => setAberto(true);
+    // Ignora abertura disparada logo após o fechamento (clique que atravessa).
+    const abrir = () => { if (Date.now() - fechadoEm.current > 800) setAberto(true); };
     window.addEventListener('musinho:abrir-chat', abrir);
     return () => window.removeEventListener('musinho:abrir-chat', abrir);
   }, []);
@@ -368,7 +370,7 @@ export default function MusinhoChat() {
               </p>
             </div>
             <button
-              onClick={() => setAberto(false)}
+              onClick={() => { fechadoEm.current = Date.now(); setAberto(false); }}
               aria-label="Fechar chat"
               className="shrink-0 rounded-full p-1.5 text-white/90 hover:bg-white/15"
             >
