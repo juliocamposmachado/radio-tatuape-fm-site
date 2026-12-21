@@ -1,0 +1,385 @@
+/**
+ * Equalização Ativa — medição de ambiente (pedido do Julio, 2026-12-21).
+ *
+ * Cenário: o ouvinte pareia no som de casa, depois vai pro carro.
+ * O site detecta a troca de ambiente (fingerprint de saída de áudio +
+ * tipo de conexão, SEM microfone) e oferece recalibrar em ~8 segundos,
+ * sem parar nem abaixar a música. Perfil conhecido é reaplicado sozinho.
+ *
+ * Regras duras (Julio):
+ * - Este módulo entra 100% via import dinâmico: peso zero no
+ *   carregamento inicial da página.
+ * - Zero polling/varredura: só eventos reais (devicechange,
+ *   visibilitychange, gesto de play/clique). Sessão longa não lê nada.
+ * - Microfone só durante a medição, com consentimento explícito;
+ *   nenhum áudio é gravado ou enviado — só médias de energia por banda.
+ * - Correção limitada a ±6 dB por banda, suavizada; recalibração
+ *   automática no máximo 1×/semana por ambiente.
+ */
+
+// Frequências das bandas — manter em sincronia com EQ_BANDS em
+// src/context/PlayerContext.tsx (120 / 500 / 2500 / 8000 Hz).
+export const BAND_FREQS = [120, 500, 2500, 8000] as const;
+export const MAX_CORRECTION_DB = 6;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const PROFILES_KEY = 'tatuape-room-profiles-v1';
+const SILENCE_KEY = 'tatuape-room-silence-v1';
+
+export interface RoomProfile {
+  id: string;
+  nome: string;
+  fingerprint: string;
+  /** Correção por banda (dB), mesma ordem de BAND_FREQS. */
+  correcaoDb: number[];
+  /** Assinatura acústica resumida (dB relativos por banda). */
+  assinaturaDb: number[];
+  criadoEm: number;
+  atualizadoEm: number;
+}
+
+interface SilenceMap {
+  [fingerprint: string]: number; // expira em (epoch ms)
+}
+
+// ---------- função pura de correção (testável sem DOM) ----------
+
+/**
+ * Correção a partir dos espectros médios por banda (dB).
+ * diferenca = captado(mic) − esperado(stream) = coloração de
+ * alto-falante + sala. Normaliza pela média (remove o nível geral,
+ * que é volume, não timbre) e inverte: onde a sala reforça, corta;
+ * onde a sala some, reforça — sempre limitado a ±6 dB e suavizado
+ * entre bandas vizinhas para não criar picos artificiais.
+ */
+export function computeCorrection(streamDb: number[], micDb: number[]): number[] {
+  const diff = micDb.map((m, i) => m - (streamDb[i] ?? m));
+  const mean = diff.reduce((a, b) => a + b, 0) / diff.length;
+  const raw = diff.map((d) => -(d - mean));
+  const smooth = raw.map((v, i) => {
+    const prev = raw[i - 1] ?? v;
+    const next = raw[i + 1] ?? v;
+    return 0.5 * v + 0.25 * prev + 0.25 * next;
+  });
+  return smooth.map((v) =>
+    Math.max(-MAX_CORRECTION_DB, Math.min(MAX_CORRECTION_DB, Math.round(v * 10) / 10)),
+  );
+}
+
+// ---------- armazenamento local ----------
+
+export function loadProfiles(): RoomProfile[] {
+  try {
+    const raw = window.localStorage.getItem(PROFILES_KEY);
+    const parsed = raw ? (JSON.parse(raw) as RoomProfile[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((p) => p && p.fingerprint) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveProfiles(profiles: RoomProfile[]): void {
+  try {
+    window.localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles.slice(-8)));
+  } catch {
+    /* sem persistência: perfil vale só nesta sessão */
+  }
+}
+
+export function upsertProfile(profile: RoomProfile): RoomProfile[] {
+  const profiles = loadProfiles().filter((p) => p.fingerprint !== profile.fingerprint);
+  profiles.push(profile);
+  saveProfiles(profiles);
+  return profiles;
+}
+
+export function findProfile(fingerprint: string): RoomProfile | null {
+  return loadProfiles().find((p) => p.fingerprint === fingerprint) ?? null;
+}
+
+/** "Agora não" / recusa de microfone: silêncio de 7 dias p/ este ambiente. */
+export function silenceFingerprint(fingerprint: string): void {
+  try {
+    const raw = window.localStorage.getItem(SILENCE_KEY);
+    const map = (raw ? JSON.parse(raw) : {}) as SilenceMap;
+    map[fingerprint] = Date.now() + WEEK_MS;
+    window.localStorage.setItem(SILENCE_KEY, JSON.stringify(map));
+  } catch {
+    /* ignora */
+  }
+}
+
+export function isSilenced(fingerprint: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(SILENCE_KEY);
+    if (!raw) return false;
+    const map = JSON.parse(raw) as SilenceMap;
+    return (map[fingerprint] ?? 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/** Recalibração automática: no máximo 1×/semana por ambiente. */
+export function profileStale(profile: RoomProfile): boolean {
+  return Date.now() - profile.atualizadoEm > WEEK_MS;
+}
+
+// ---------- fingerprint do ambiente (sem microfone) ----------
+
+function hashString(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/**
+ * Identidade do ambiente sem abrir microfone: saídas de áudio
+ * (ids/labels quando o navegador expõe) + tipo de conexão.
+ * Casa (caixa pareada) ≠ carro (Bluetooth do carro) ≠ fone.
+ */
+export async function environmentFingerprint(): Promise<string> {
+  const parts: string[] = [];
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const outputs = devices
+      .filter((d) => d.kind === 'audiooutput')
+      .map((d) => `${d.deviceId.slice(0, 12)}:${d.label}`)
+      .sort();
+    parts.push(`out=${outputs.join('|') || 'default'}`);
+    const inputs = devices.filter((d) => d.kind === 'audioinput').length;
+    parts.push(`in=${inputs}`);
+  } catch {
+    parts.push('out=unknown');
+  }
+  const conn = (
+    navigator as Navigator & {
+      connection?: { type?: string; effectiveType?: string };
+    }
+  ).connection;
+  if (conn) parts.push(`net=${conn.type ?? ''}/${conn.effectiveType ?? ''}`);
+  return hashString(parts.join(';'));
+}
+
+export function suggestProfileName(): string {
+  const conn = (
+    navigator as Navigator & { connection?: { type?: string } }
+  ).connection;
+  if (conn?.type === 'cellular') return 'Fora de casa';
+  return `Ambiente ${loadProfiles().length + 1}`;
+}
+
+// ---------- medição (~8 s, consentimento explícito) ----------
+
+export interface MeasurementResult {
+  correcaoDb: number[];
+  assinaturaDb: number[];
+}
+
+function bandEnergiesDb(analyser: AnalyserNode, sampleRate: number): number[] {
+  const bins = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(bins);
+  const binHz = sampleRate / analyser.fftSize;
+  return BAND_FREQS.map((freq) => {
+    // Média de energia numa janela de ±1/3 de oitava ao redor da banda.
+    const lo = Math.max(1, Math.floor((freq / 1.26) / binHz));
+    const hi = Math.min(bins.length - 1, Math.ceil((freq * 1.26) / binHz));
+    let sum = 0;
+    let n = 0;
+    for (let i = lo; i <= hi; i++) {
+      if (Number.isFinite(bins[i])) {
+        sum += Math.pow(10, bins[i] / 10);
+        n++;
+      }
+    }
+    return n ? 10 * Math.log10(sum / n) : -100;
+  });
+}
+
+/**
+ * Mede a sala comparando o espectro do stream (esperado) com o do
+ * microfone (captado), amostrando a cada 250 ms por ~8 s.
+ * Fora do caminho do player: FFT 2048, contas leves, música intacta.
+ * Retorna null se o ouvinte negar o microfone ou algo falhar.
+ */
+export async function measureRoom(
+  ctx: AudioContext,
+  streamAnalyser: AnalyserNode,
+  onProgress?: (frac: number) => void,
+  durationMs = 8000,
+): Promise<MeasurementResult | null> {
+  let stream: MediaStream | null = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+    const micSource = ctx.createMediaStreamSource(stream);
+    const micAnalyser = ctx.createAnalyser();
+    micAnalyser.fftSize = 2048;
+    micAnalyser.smoothingTimeConstant = 0.4;
+    micSource.connect(micAnalyser);
+
+    const streamAcc = BAND_FREQS.map(() => 0);
+    const micAcc = BAND_FREQS.map(() => 0);
+    let samples = 0;
+    const started = Date.now();
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        const s = bandEnergiesDb(streamAnalyser, ctx.sampleRate);
+        const m = bandEnergiesDb(micAnalyser, ctx.sampleRate);
+        // Só amostra quando há música de verdade no stream.
+        if (Math.max(...s) > -70) {
+          s.forEach((v, i) => (streamAcc[i] += v));
+          m.forEach((v, i) => (micAcc[i] += v));
+          samples++;
+        }
+        const frac = Math.min(1, (Date.now() - started) / durationMs);
+        onProgress?.(frac);
+        if (frac >= 1) resolve();
+        else setTimeout(tick, 250);
+      };
+      tick();
+    });
+    micSource.disconnect();
+    if (samples < 8) return null;
+    const streamDb = streamAcc.map((v) => v / samples);
+    const micDb = micAcc.map((v) => v / samples);
+    const diff = micDb.map((m, i) => Math.round((m - streamDb[i]) * 10) / 10);
+    return { correcaoDb: computeCorrection(streamDb, micDb), assinaturaDb: diff };
+  } catch {
+    return null;
+  } finally {
+    stream?.getTracks().forEach((t) => t.stop());
+  }
+}
+
+// ---------- controlador (orquestração; vive no chunk lazy) ----------
+
+export interface RoomNotice {
+  kind: 'new-environment' | 'applied' | 'info';
+  title: string;
+  body: string;
+}
+
+export interface RoomDeps {
+  isPlaying: () => boolean;
+  hasSetup: () => boolean;
+  ensureEq: () => Promise<string>;
+  getCtx: () => AudioContext | null;
+  getAnalyser: () => AnalyserNode | null;
+  applyCorrection: (correcaoDb: number[]) => void;
+  setNotice: (n: RoomNotice | null) => void;
+  setMeasuring: (b: boolean) => void;
+  setProgress: (f: number) => void;
+}
+
+export function createRoomController(deps: RoomDeps) {
+  let fingerprint = '';
+  let checking = false;
+  let measuring = false;
+  let lastNoticeKind: RoomNotice['kind'] | null = null;
+
+  const notify = (n: RoomNotice | null) => {
+    lastNoticeKind = n?.kind ?? null;
+    deps.setNotice(n);
+  };
+
+  async function check(): Promise<void> {
+    if (checking || measuring) return;
+    if (!deps.hasSetup() || !deps.isPlaying()) return;
+    checking = true;
+    try {
+      const fp = await environmentFingerprint();
+      if (fp === fingerprint) return;
+      fingerprint = fp;
+      const profile = findProfile(fp);
+      if (profile) {
+        deps.applyCorrection(profile.correcaoDb);
+        notify({
+          kind: 'applied',
+          title: `Perfil de ambiente aplicado: ${profile.nome}`,
+          body: 'O som foi ajustado para este ambiente automaticamente. Para medir de novo, use "Recalibrar ambiente" em Ajustar som.',
+        });
+      } else if (!isSilenced(fp)) {
+        notify({
+          kind: 'new-environment',
+          title: 'Ambiente novo detectado',
+          body: 'Calibrar o som para este ambiente em 8 segundos? O microfone abre só durante a medição, nada sai do aparelho e a música não para.',
+        });
+      }
+    } catch {
+      /* detecção é opcional: nunca atrapalha a música */
+    } finally {
+      checking = false;
+    }
+  }
+
+  async function calibrate(): Promise<void> {
+    if (measuring) return;
+    notify(null);
+    const eq = await deps.ensureEq();
+    const ctx = deps.getCtx();
+    const analyser = deps.getAnalyser();
+    if (eq !== 'ready' || !ctx || !analyser) {
+      notify({
+        kind: 'info',
+        title: 'Calibração indisponível agora',
+        body: 'A cadeia de equalização não está ativa neste navegador, então a medição não roda. O preset atual continua valendo.',
+      });
+      return;
+    }
+    measuring = true;
+    deps.setMeasuring(true);
+    deps.setProgress(0);
+    try {
+      const fp = fingerprint || (await environmentFingerprint());
+      fingerprint = fp;
+      const result = await measureRoom(ctx, analyser, deps.setProgress);
+      if (!result) {
+        silenceFingerprint(fp);
+        notify({
+          kind: 'info',
+          title: 'Medição não concluída',
+          body: 'Sem acesso ao microfone (ou música baixa demais), mantivemos o som como estava. Não vamos insistir neste ambiente por 7 dias.',
+        });
+        return;
+      }
+      const existing = findProfile(fp);
+      const now = Date.now();
+      const profile: RoomProfile = {
+        id: existing?.id ?? `room-${now.toString(36)}`,
+        nome: existing?.nome ?? suggestProfileName(),
+        fingerprint: fp,
+        correcaoDb: result.correcaoDb,
+        assinaturaDb: result.assinaturaDb,
+        criadoEm: existing?.criadoEm ?? now,
+        atualizadoEm: now,
+      };
+      upsertProfile(profile);
+      deps.applyCorrection(result.correcaoDb);
+      notify({
+        kind: 'applied',
+        title: `Ambiente calibrado: ${profile.nome}`,
+        body: `Correção aplicada por banda (120 Hz a 8 kHz): ${result.correcaoDb
+          .map((v) => `${v > 0 ? '+' : ''}${v} dB`)
+          .join(' · ')}. Da próxima vez neste ambiente, entra sozinha.`,
+      });
+    } finally {
+      measuring = false;
+      deps.setMeasuring(false);
+      deps.setProgress(0);
+    }
+  }
+
+  function dismiss(): void {
+    if (lastNoticeKind === 'new-environment' && fingerprint) {
+      silenceFingerprint(fingerprint);
+    }
+    notify(null);
+  }
+
+  return { check, calibrate, dismiss };
+}

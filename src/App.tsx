@@ -31,6 +31,9 @@ import MiniPlayer from '@/components/MiniPlayer';
 const MusinhoChat = React.lazy(() => import('@/components/MusinhoChat'));
 const PerguntasMusinho = React.lazy(() => import('@/components/PerguntasMusinho'));
 const SomDaRadio = React.lazy(() => import('@/components/SomDaRadio'));
+// Equalização Ativa: cartão de calibração 100% sob demanda (Julio:
+// não pesar a aba; módulo só carrega quando há ambiente novo/medição).
+const RoomCalibrationCard = React.lazy(() => import('@/components/RoomCalibrationCard'));
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
@@ -210,6 +213,9 @@ export default function App() {
               reconfiguração pelo botão "Ajustar som" (overlay,
               nunca empurra a barra fixa do player). */}
           <AudioSetup />
+          <React.Suspense fallback={null}>
+            <RoomCalibrationCard />
+          </React.Suspense>
         </SyncClockProvider>
       </PlayerProvider>
     </BrowserRouter>

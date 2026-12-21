@@ -126,11 +126,12 @@ export default function SomDaRadio() {
                   com o som de estúdio aplicado na fonte.
                 </li>
                 <li>
-                  <strong className="text-white">Equalização Ativa:</strong> no primeiro
-                  play, com o seu consentimento, o seu aparelho mede a sua sala por
-                  ~8 segundos de microfone (nenhum áudio sai do aparelho) e corrige o
-                  som para a curva de estúdio — a garantia de que você ouve o som
-                  exato, na sua casa.
+                  <strong className="text-white">Equalização Ativa:</strong> com o seu
+                  consentimento, o seu aparelho mede o ambiente por ~8 segundos de
+                  microfone (nenhum áudio sai do aparelho) e corrige o som para a
+                  curva de estúdio. Mudou de ambiente — da sala para o carro, por
+                  exemplo — o site detecta, oferece recalibrar sem parar a música
+                  e guarda um perfil para cada lugar.
                 </li>
                 <li>
                   Medição acústica do estúdio (21/12/2026): o corpo sonoro de

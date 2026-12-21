@@ -72,6 +72,7 @@ export default function AudioSetup() {
     setVolume,
     toggleMute,
     play,
+    calibrateRoom,
   } = usePlayer();
 
   type LocalStep = SetupStep | 'leads' | 'consent';
@@ -463,6 +464,25 @@ export default function AudioSetup() {
                 </div>
 
                 <div className="mt-4">{eqNote}</div>
+
+                <div className="mt-5 rounded-2xl border border-white/12 bg-rock-black/40 p-3.5">
+                  <p className="font-condensed text-base font-semibold uppercase tracking-wide text-white">
+                    Equalização Ativa
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug text-white/50">
+                    Mede este ambiente em 8 segundos e corrige o som para ele.
+                    O microfone abre só durante a medição, nada sai do aparelho
+                    e a música não para. Mudou de ambiente (casa → carro)? O
+                    site detecta e oferece calibrar, sem atrapalhar.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { closeSetup(); void calibrateRoom(); }}
+                    className="mt-3 w-full rounded-xl border border-amber-400/60 px-3 py-2 text-sm font-bold text-amber-300 transition hover:bg-amber-400/10"
+                  >
+                    Recalibrar ambiente
+                  </button>
+                </div>
 
                 <div className="mt-6 flex items-center justify-between gap-3">
                   <button

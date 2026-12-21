@@ -1,0 +1,65 @@
+import { usePlayer } from '@/context/PlayerContext';
+
+/**
+ * Cartão discreto da Equalização Ativa (import dinâmico — fora do
+ * carregamento inicial). Nunca para nem abaixa a música: é um convite
+ * não-modal no canto da tela. "Agora não" silencia por 7 dias neste
+ * ambiente.
+ */
+export default function RoomCalibrationCard() {
+  const { roomNotice, roomMeasuring, roomProgress, calibrateRoom, dismissRoomNotice } =
+    usePlayer();
+
+  if (roomMeasuring) {
+    return (
+      <div className="fixed bottom-24 left-1/2 z-[70] w-[min(92vw,380px)] -translate-x-1/2 rounded-2xl border border-white/15 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+        <p className="text-sm font-semibold">Medindo o ambiente…</p>
+        <p className="mt-1 text-xs text-white/70">
+          Deixe a música tocar e o aparelho onde você escuta. O microfone fica
+          aberto só nesta medição e nada sai do aparelho.
+        </p>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+          <div
+            className="h-full bg-amber-400 transition-all duration-300"
+            style={{ width: `${Math.round(roomProgress * 100)}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!roomNotice) return null;
+
+  return (
+    <div className="fixed bottom-24 left-1/2 z-[70] w-[min(92vw,380px)] -translate-x-1/2 rounded-2xl border border-white/15 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+      <p className="text-sm font-semibold">{roomNotice.title}</p>
+      <p className="mt-1 text-xs leading-relaxed text-white/70">{roomNotice.body}</p>
+      {roomNotice.kind === 'new-environment' ? (
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => void calibrateRoom()}
+            className="flex-1 rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-black"
+          >
+            Calibrar (8 s)
+          </button>
+          <button
+            type="button"
+            onClick={dismissRoomNotice}
+            className="flex-1 rounded-xl border border-white/25 px-3 py-2 text-sm text-white"
+          >
+            Agora não
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={dismissRoomNotice}
+          className="mt-3 w-full rounded-xl border border-white/25 px-3 py-2 text-sm text-white"
+        >
+          Entendi
+        </button>
+      )}
+    </div>
+  );
+}

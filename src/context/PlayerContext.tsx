@@ -69,6 +69,12 @@ interface PlayerState {
   // Energia do áudio por banda (0–255), para visuais que pulsam com a
   // música. Null quando a cadeia WebAudio ainda não está ativa.
   getBandEnergy: () => { low: number; mid: number; presence: number; high: number } | null;
+  // Equalização Ativa: perfil de ambiente (medição de sala ~8 s).
+  roomNotice: { kind: 'new-environment' | 'applied' | 'info'; title: string; body: string } | null;
+  roomMeasuring: boolean;
+  roomProgress: number;
+  calibrateRoom: () => Promise<void>;
+  dismissRoomNotice: () => void;
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -117,8 +123,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const makeupGainRef = useRef<GainNode | null>(null);
   const volumeGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  // Correção do ambiente ativo (dB por banda); zeros = sem perfil,
+  // comportamento idêntico ao de antes da Equalização Ativa.
+  const roomCorrectionRef = useRef<number[]>([0, 0, 0, 0]);
+  const roomControllerRef = useRef<{ check: () => Promise<void>; calibrate: () => Promise<void>; dismiss: () => void } | null>(null);
+  const [roomNotice, setRoomNotice] = useState<PlayerState['roomNotice']>(null);
+  const [roomMeasuring, setRoomMeasuring] = useState(false);
+  const [roomProgress, setRoomProgress] = useState(0);
   const eqProbeRef = useRef<Promise<EqStatus> | null>(null);
   const eqStatusRef = useRef<EqStatus>('idle');
+  const statusRef = useRef<PlayerStatus>('idle');
+  const audioSetupRef = useRef<AudioSetupPrefs | null>(null);
   const presetRef = useRef<PresetId>(audioSetup?.preset ?? 'equilibrado');
   const volumeRef = useRef(volume);
   const mutedRef = useRef(false);
@@ -129,7 +144,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     eqStatusRef.current = eqStatus;
-  }, [eqStatus]);
+    statusRef.current = status;
+    audioSetupRef.current = audioSetup;
+  }, [eqStatus, status, audioSetup]);
 
   // Mantém as referências de preset/volume/mudo para uso dentro dos
   // callbacks de áudio (que rodam fora do ciclo de render).
@@ -261,7 +278,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Rampa suave (50 ms): trocar de preset não reinicia o stream
     // nem dá clique no áudio.
     filters.forEach((filter, i) => {
-      filter.gain.setTargetAtTime(preset.gainsDb[i], now, 0.05);
+      const total = Math.max(-12, Math.min(12, preset.gainsDb[i] + (roomCorrectionRef.current[i] ?? 0)));
+      filter.gain.setTargetAtTime(total, now, 0.05);
     });
     makeup.gain.setTargetAtTime(Math.pow(10, preset.makeupDb / 20), now, 0.05);
   }
@@ -483,6 +501,51 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [updateSetupPrefs],
   );
 
+  // ---- Equalização Ativa: stub mínimo; a lógica inteira vive no
+  // chunk lazy (roomCalibration) para não pesar a aba. Só eventos
+  // reais disparam: devicechange, visibilitychange e gesto de play.
+  async function roomController() {
+    if (!roomControllerRef.current) {
+      const rc = await import('@/lib/roomCalibration');
+      roomControllerRef.current = rc.createRoomController({
+        isPlaying: () => statusRef.current === 'playing',
+        hasSetup: () => !!audioSetupRef.current,
+        ensureEq,
+        getCtx: () => audioCtxRef.current,
+        getAnalyser: () => analyserRef.current,
+        applyCorrection: (correcaoDb) => {
+          roomCorrectionRef.current = correcaoDb;
+          applyPresetGains(presetRef.current);
+          if (correcaoDb.some((v) => v !== 0)) void ensureEq();
+        },
+        setNotice: setRoomNotice,
+        setMeasuring: setRoomMeasuring,
+        setProgress: setRoomProgress,
+      });
+    }
+    return roomControllerRef.current;
+  }
+  const checkEnvironment = () => void roomController().then((c) => c.check()).catch(() => undefined);
+  const calibrateRoom = async () => { (await roomController()).calibrate(); };
+  const dismissRoomNotice = () => {
+    if (roomControllerRef.current) roomControllerRef.current.dismiss();
+    else setRoomNotice(null);
+  };
+
+  useEffect(() => {
+    const onDevice = () => checkEnvironment();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkEnvironment();
+    };
+    navigator.mediaDevices?.addEventListener?.('devicechange', onDevice);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', onDevice);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function scheduleReconnect(force = false) {
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
     if (retryCount.current >= OFFLINE_AFTER_RETRIES) {
@@ -529,6 +592,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // AudioContext. Quem já configurou um preset volta a ouvi-lo
     // automaticamente (se o servidor liberar o CORS).
     if (presetRef.current !== 'equilibrado') void ensureEq();
+    setTimeout(() => void checkEnvironment(), 1500);
     const ctx = audioCtxRef.current;
     if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
     if (status === 'playing') return;
@@ -665,6 +729,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       eqStatus,
       ensureEq,
       getBandEnergy,
+      roomNotice,
+      roomMeasuring,
+      roomProgress,
+      calibrateRoom,
+      dismissRoomNotice,
     }),
     // play/pause/toggle/setVolume/toggleMute/retry são recriadas a
     // cada render (como no código original); o memo aqui só evita
@@ -678,6 +747,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setupOpen,
       setupStartStep,
       eqStatus,
+      roomNotice,
+      roomMeasuring,
+      roomProgress,
       openSetup,
       closeSetup,
       dismissSetup,
