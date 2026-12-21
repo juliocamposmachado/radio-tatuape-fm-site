@@ -13,10 +13,16 @@ export default function RoomCalibrationCard() {
   if (roomMeasuring) {
     return (
       <div className="fixed bottom-24 left-1/2 z-[70] w-[min(92vw,380px)] -translate-x-1/2 rounded-2xl border border-white/15 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
-        <p className="text-sm font-semibold">Medindo o ambiente…</p>
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+          </span>
+          Microfone aberto — medindo… {Math.max(0, Math.ceil(8 * (1 - roomProgress)))}s
+        </p>
         <p className="mt-1 text-xs text-white/70">
-          Deixe a música tocar e o aparelho onde você escuta. O microfone fica
-          aberto só nesta medição e nada sai do aparelho.
+          Deixe a música tocar e o aparelho onde você escuta. Nada é gravado
+          nem enviado; quando terminar, o microfone fecha na hora.
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
           <div
@@ -41,7 +47,7 @@ export default function RoomCalibrationCard() {
             onClick={() => void calibrateRoom()}
             className="flex-1 rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-black"
           >
-            Calibrar (8 s)
+            Pode medir
           </button>
           <button
             type="button"

@@ -332,6 +332,7 @@ export function createRoomController(deps: RoomDeps) {
   let lastNoticeKind: RoomNotice['kind'] | null = null;
   let activeCorrection: number[] | null = null;
   let abOn = true;
+  const refusedThisSession = new Set<string>();
 
   const notify = (n: RoomNotice | null) => {
     lastNoticeKind = n?.kind ?? null;
@@ -357,11 +358,11 @@ export function createRoomController(deps: RoomDeps) {
           title: `Perfil de ambiente aplicado: ${profile.nome}`,
           body: 'O som foi ajustado para este ambiente automaticamente. Para medir de novo, use "Recalibrar ambiente" em Ajustar som.',
         });
-      } else if (!isSilenced(fp) && (await hasMicrophone())) {
+      } else if (!isSilenced(fp) && !refusedThisSession.has(fp) && (await hasMicrophone())) {
         notify({
           kind: 'new-environment',
-          title: 'Ambiente novo detectado',
-          body: 'Calibrar o som para este ambiente em 8 segundos? O microfone abre só durante a medição, nada sai do aparelho e a música não para.',
+          title: 'Oi, licença? É o Musinho 🎙️',
+          body: 'Ambiente novo por aqui! Só vou fazer um trabalhinho pra melhorar seu som: meço o ambiente por ~8 segundinhos com o microfone, nada é gravado nem enviado, e a música não para. Já saio!',
         });
       }
     } catch {
@@ -393,6 +394,7 @@ export function createRoomController(deps: RoomDeps) {
       fingerprint = fp;
       const result = await measureRoom(ctx, analyser, deps.setProgress);
       if (result.status === 'negado') {
+        refusedThisSession.add(fp);
         silenceFingerprint(fp);
         notify({
           kind: 'info',
@@ -427,7 +429,7 @@ export function createRoomController(deps: RoomDeps) {
       deps.applyCorrection(result.correcaoDb);
       notify({
         kind: 'calibrated',
-        title: `Ambiente calibrado: ${profile.nome}`,
+        title: `Pronto, obrigado! Ambiente calibrado: ${profile.nome}`,
         body: `Correção por banda (120 Hz a 8 kHz, limitada a ±6 dB): ${result.correcaoDb
           .map((v) => `${v > 0 ? '+' : ''}${v} dB`)
           .join(' · ')}. Ponha à prova: alterne com/sem calibração e ouça. A qualidade depende do microfone e do aparelho.`,
@@ -441,6 +443,7 @@ export function createRoomController(deps: RoomDeps) {
 
   function dismiss(): void {
     if (lastNoticeKind === 'new-environment' && fingerprint) {
+      refusedThisSession.add(fingerprint);
       silenceFingerprint(fingerprint);
     }
     notify(null);
