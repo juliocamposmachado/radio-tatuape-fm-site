@@ -7,7 +7,7 @@ import { usePlayer } from '@/context/PlayerContext';
  * ambiente.
  */
 export default function RoomCalibrationCard() {
-  const { roomNotice, roomMeasuring, roomProgress, roomAbOn, calibrateRoom, dismissRoomNotice, toggleRoomAb, deleteRoomProfile } =
+  const { roomNotice, roomMeasuring, roomProgress, roomAbOn, calibrateRoom, dismissRoomNotice, toggleRoomAb, deleteRoomProfile, openEmission } =
     usePlayer();
 
   if (roomMeasuring) {
@@ -30,6 +30,13 @@ export default function RoomCalibrationCard() {
             style={{ width: `${Math.round(roomProgress * 100)}%` }}
           />
         </div>
+        <button
+          type="button"
+          onClick={openEmission}
+          className="mt-3 w-full rounded-xl border border-white/25 px-3 py-2 text-sm font-bold text-white/85"
+        >
+          Ver emissão × recepção ao vivo
+        </button>
       </div>
     );
   }

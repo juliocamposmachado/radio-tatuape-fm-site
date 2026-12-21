@@ -17,9 +17,11 @@
  *   automática no máximo 1×/semana por ambiente.
  */
 
+import { bandEnergiesDbFromBins, EMISSION_BAND_FREQS } from '@/lib/emissionMath';
+
 // Frequências das bandas — manter em sincronia com EQ_BANDS em
 // src/context/PlayerContext.tsx (120 / 500 / 2500 / 8000 Hz).
-export const BAND_FREQS = [120, 500, 2500, 8000] as const;
+export const BAND_FREQS = EMISSION_BAND_FREQS;
 export const MAX_CORRECTION_DB = 6;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const PROFILES_KEY = 'tatuape-room-profiles-v1';
@@ -206,21 +208,16 @@ export function measurementConsistent(
 function bandEnergiesDb(analyser: AnalyserNode, sampleRate: number): number[] {
   const bins = new Float32Array(analyser.frequencyBinCount);
   analyser.getFloatFrequencyData(bins);
-  const binHz = sampleRate / analyser.fftSize;
-  return BAND_FREQS.map((freq) => {
-    // Média de energia numa janela de ±1/3 de oitava ao redor da banda.
-    const lo = Math.max(1, Math.floor((freq / 1.26) / binHz));
-    const hi = Math.min(bins.length - 1, Math.ceil((freq * 1.26) / binHz));
-    let sum = 0;
-    let n = 0;
-    for (let i = lo; i <= hi; i++) {
-      if (Number.isFinite(bins[i])) {
-        sum += Math.pow(10, bins[i] / 10);
-        n++;
-      }
-    }
-    return n ? 10 * Math.log10(sum / n) : -100;
-  });
+  // Mesma conta do painel de emissão (emissionMath): emissão e
+  // recepção comparáveis banda a banda.
+  return bandEnergiesDbFromBins(bins, sampleRate, analyser.fftSize, BAND_FREQS);
+}
+
+/** Amostra ao vivo da medição, para o painel de emissão desenhar
+ * emissão × recepção sem segunda captura de microfone. */
+export interface LiveMeasurementSample {
+  streamDb: number[];
+  micDb: number[];
 }
 
 /**
@@ -234,6 +231,7 @@ export async function measureRoom(
   streamAnalyser: AnalyserNode,
   onProgress?: (frac: number) => void,
   durationMs = 8000,
+  onSample?: (sample: LiveMeasurementSample) => void,
 ): Promise<MeasurementResult> {
   let stream: MediaStream | null = null;
   try {
@@ -261,6 +259,8 @@ export async function measureRoom(
       const tick = () => {
         const s = bandEnergiesDb(streamAnalyser, ctx.sampleRate);
         const m = bandEnergiesDb(micAnalyser, ctx.sampleRate);
+        // Painel de emissão: reaproveita esta mesma captura.
+        onSample?.({ streamDb: s, micDb: m });
         // Só amostra quando há música de verdade no stream.
         if (Math.max(...s) > -70) {
           const half = halves[(Date.now() - started) / durationMs < 0.5 ? 0 : 1];
@@ -323,6 +323,8 @@ export interface RoomDeps {
   setMeasuring: (b: boolean) => void;
   setProgress: (f: number) => void;
   setAbOn: (on: boolean) => void;
+  /** Amostra ao vivo p/ o painel de emissão (null = medição acabou). */
+  setLiveMeasurement?: (sample: LiveMeasurementSample | null) => void;
 }
 
 export function createRoomController(deps: RoomDeps) {
@@ -392,7 +394,13 @@ export function createRoomController(deps: RoomDeps) {
     try {
       const fp = fingerprint || (await environmentFingerprint());
       fingerprint = fp;
-      const result = await measureRoom(ctx, analyser, deps.setProgress);
+      const result = await measureRoom(
+        ctx,
+        analyser,
+        deps.setProgress,
+        8000,
+        deps.setLiveMeasurement,
+      );
       if (result.status === 'negado') {
         refusedThisSession.add(fp);
         silenceFingerprint(fp);
@@ -438,6 +446,7 @@ export function createRoomController(deps: RoomDeps) {
       measuring = false;
       deps.setMeasuring(false);
       deps.setProgress(0);
+      deps.setLiveMeasurement?.(null);
     }
   }
 

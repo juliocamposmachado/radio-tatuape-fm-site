@@ -73,6 +73,7 @@ export default function AudioSetup() {
     toggleMute,
     play,
     calibrateRoom,
+    openEmission,
   } = usePlayer();
 
   type LocalStep = SetupStep | 'leads' | 'consent';
@@ -485,6 +486,17 @@ export default function AudioSetup() {
                   >
                     Recalibrar ambiente
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => { closeSetup(); openEmission(); }}
+                    className="mt-2 w-full rounded-xl border border-white/25 px-3 py-2 text-sm font-bold text-white/85 transition hover:bg-white/10"
+                  >
+                    Painel de emissão
+                  </button>
+                  <p className="mt-1.5 text-[11px] leading-snug text-white/45">
+                    Espectro ao vivo do que o site está enviando; durante a
+                    calibração, mostra emissão × recepção por banda.
+                  </p>
                 </div>
 
                 <div className="mt-6 flex items-center justify-between gap-3">

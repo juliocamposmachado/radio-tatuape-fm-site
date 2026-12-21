@@ -78,6 +78,15 @@ interface PlayerState {
   roomProgress: number;
   calibrateRoom: () => Promise<void>;
   dismissRoomNotice: () => void;
+  // Painel de emissão (chunk lazy): espectro ao vivo do que o site
+  // envia + emissão × recepção durante a calibração. Aqui só o
+  // estado aberto/fechado, o acesso ao analyser existente e a
+  // amostra ao vivo da medição (ref, sem re-render a cada amostra).
+  emissionOpen: boolean;
+  openEmission: () => void;
+  closeEmission: () => void;
+  getEmissionAnalyser: () => AnalyserNode | null;
+  roomLiveRef: { current: { streamDb: number[]; micDb: number[] } | null };
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -134,6 +143,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [roomMeasuring, setRoomMeasuring] = useState(false);
   const [roomProgress, setRoomProgress] = useState(0);
   const [roomAbOn, setRoomAbOn] = useState(true);
+  const [emissionOpen, setEmissionOpen] = useState(false);
+  // Amostra ao vivo da medição (emissão × recepção) p/ o painel:
+  // ref mutável — o painel lê no seu rAF, sem re-render do player.
+  const roomLiveRef = useRef<{ streamDb: number[]; micDb: number[] } | null>(null);
   const eqProbeRef = useRef<Promise<EqStatus> | null>(null);
   const eqStatusRef = useRef<EqStatus>('idle');
   const statusRef = useRef<PlayerStatus>('idle');
@@ -526,6 +539,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setMeasuring: setRoomMeasuring,
         setProgress: setRoomProgress,
         setAbOn: setRoomAbOn,
+        setLiveMeasurement: (sample) => {
+          roomLiveRef.current = sample;
+        },
       });
     }
     return roomControllerRef.current;
@@ -745,6 +761,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomAbOn,
       toggleRoomAb,
       deleteRoomProfile,
+      emissionOpen,
+      openEmission: () => setEmissionOpen(true),
+      closeEmission: () => setEmissionOpen(false),
+      getEmissionAnalyser: () => analyserRef.current,
+      roomLiveRef,
     }),
     // play/pause/toggle/setVolume/toggleMute/retry são recriadas a
     // cada render (como no código original); o memo aqui só evita
@@ -762,6 +783,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomMeasuring,
       roomProgress,
       roomAbOn,
+      emissionOpen,
       openSetup,
       closeSetup,
       dismissSetup,

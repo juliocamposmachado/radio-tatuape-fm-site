@@ -34,6 +34,19 @@ const SomDaRadio = React.lazy(() => import('@/components/SomDaRadio'));
 // Equalização Ativa: cartão de calibração 100% sob demanda (Julio:
 // não pesar a aba; módulo só carrega quando há ambiente novo/medição).
 const RoomCalibrationCard = React.lazy(() => import('@/components/RoomCalibrationCard'));
+// Painel de emissão: chunk só carrega quando o ouvinte abre o painel
+// (Julio: não pesar a aba; desenho só com painel aberto + aba visível).
+const EmissionPanel = React.lazy(() => import('@/components/EmissionPanel'));
+
+function EmissionPanelGate() {
+  const { emissionOpen } = usePlayer();
+  if (!emissionOpen) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <EmissionPanel />
+    </React.Suspense>
+  );
+}
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
@@ -216,6 +229,7 @@ export default function App() {
           <React.Suspense fallback={null}>
             <RoomCalibrationCard />
           </React.Suspense>
+          <EmissionPanelGate />
         </SyncClockProvider>
       </PlayerProvider>
     </BrowserRouter>
