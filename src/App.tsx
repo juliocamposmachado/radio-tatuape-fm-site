@@ -29,6 +29,7 @@ import MiniPlayer from '@/components/MiniPlayer';
 // Chat do Musinho sob demanda total (calibração 18:37): chunk separado,
 // montado só depois do áudio/clipe — nunca bloqueia o play.
 const MusinhoChat = React.lazy(() => import('@/components/MusinhoChat'));
+const PerguntasMusinho = React.lazy(() => import('@/components/PerguntasMusinho'));
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
@@ -149,6 +150,9 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
           </div>
         </section>
         <About />        <TeamSection />
+        <React.Suspense fallback={null}>
+          <PerguntasMusinho />
+        </React.Suspense>
         <Schedule />
         <History />
         <TopTracks />
