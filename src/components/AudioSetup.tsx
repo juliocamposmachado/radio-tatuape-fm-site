@@ -470,10 +470,13 @@ export default function AudioSetup() {
                     Equalização Ativa
                   </p>
                   <p className="mt-0.5 text-xs leading-snug text-white/50">
-                    Mede este ambiente em 8 segundos e corrige o som para ele.
-                    O microfone abre só durante a medição, nada sai do aparelho
-                    e a música não para. Mudou de ambiente (casa → carro)? O
-                    site detecta e oferece calibrar, sem atrapalhar.
+                    Mede este ambiente em ~8 segundos e aplica uma correção
+                    suave (limitada a ±6 dB por banda). O microfone abre só
+                    durante a medição, nada sai do aparelho e a música não
+                    para. A qualidade depende do microfone e do aparelho —
+                    depois de calibrar, você alterna com/sem e ouve a prova.
+                    Mudou de ambiente (casa → carro)? O site detecta e
+                    oferece recalibrar, sem atrapalhar.
                   </p>
                   <button
                     type="button"

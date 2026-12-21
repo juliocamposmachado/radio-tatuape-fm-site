@@ -70,7 +70,10 @@ interface PlayerState {
   // música. Null quando a cadeia WebAudio ainda não está ativa.
   getBandEnergy: () => { low: number; mid: number; presence: number; high: number } | null;
   // Equalização Ativa: perfil de ambiente (medição de sala ~8 s).
-  roomNotice: { kind: 'new-environment' | 'applied' | 'info'; title: string; body: string } | null;
+  roomNotice: { kind: 'new-environment' | 'applied' | 'calibrated' | 'info'; title: string; body: string } | null;
+  roomAbOn: boolean;
+  toggleRoomAb: () => void;
+  deleteRoomProfile: () => void;
   roomMeasuring: boolean;
   roomProgress: number;
   calibrateRoom: () => Promise<void>;
@@ -126,10 +129,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Correção do ambiente ativo (dB por banda); zeros = sem perfil,
   // comportamento idêntico ao de antes da Equalização Ativa.
   const roomCorrectionRef = useRef<number[]>([0, 0, 0, 0]);
-  const roomControllerRef = useRef<{ check: () => Promise<void>; calibrate: () => Promise<void>; dismiss: () => void } | null>(null);
+  const roomControllerRef = useRef<{ check: () => Promise<void>; calibrate: () => Promise<void>; dismiss: () => void; toggleAb: () => void; deleteProfile: () => void } | null>(null);
   const [roomNotice, setRoomNotice] = useState<PlayerState['roomNotice']>(null);
   const [roomMeasuring, setRoomMeasuring] = useState(false);
   const [roomProgress, setRoomProgress] = useState(0);
+  const [roomAbOn, setRoomAbOn] = useState(true);
   const eqProbeRef = useRef<Promise<EqStatus> | null>(null);
   const eqStatusRef = useRef<EqStatus>('idle');
   const statusRef = useRef<PlayerStatus>('idle');
@@ -521,12 +525,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setNotice: setRoomNotice,
         setMeasuring: setRoomMeasuring,
         setProgress: setRoomProgress,
+        setAbOn: setRoomAbOn,
       });
     }
     return roomControllerRef.current;
   }
   const checkEnvironment = () => void roomController().then((c) => c.check()).catch(() => undefined);
   const calibrateRoom = async () => { (await roomController()).calibrate(); };
+  const toggleRoomAb = () => roomControllerRef.current?.toggleAb();
+  const deleteRoomProfile = () => roomControllerRef.current?.deleteProfile();
   const dismissRoomNotice = () => {
     if (roomControllerRef.current) roomControllerRef.current.dismiss();
     else setRoomNotice(null);
@@ -732,8 +739,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomNotice,
       roomMeasuring,
       roomProgress,
+      roomAbOn,
       calibrateRoom,
       dismissRoomNotice,
+      roomAbOn,
+      toggleRoomAb,
+      deleteRoomProfile,
     }),
     // play/pause/toggle/setVolume/toggleMute/retry são recriadas a
     // cada render (como no código original); o memo aqui só evita
@@ -750,6 +761,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomNotice,
       roomMeasuring,
       roomProgress,
+      roomAbOn,
       openSetup,
       closeSetup,
       dismissSetup,

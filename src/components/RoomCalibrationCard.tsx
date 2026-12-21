@@ -7,7 +7,7 @@ import { usePlayer } from '@/context/PlayerContext';
  * ambiente.
  */
 export default function RoomCalibrationCard() {
-  const { roomNotice, roomMeasuring, roomProgress, calibrateRoom, dismissRoomNotice } =
+  const { roomNotice, roomMeasuring, roomProgress, roomAbOn, calibrateRoom, dismissRoomNotice, toggleRoomAb, deleteRoomProfile } =
     usePlayer();
 
   if (roomMeasuring) {
@@ -50,6 +50,32 @@ export default function RoomCalibrationCard() {
           >
             Agora não
           </button>
+        </div>
+      ) : roomNotice.kind === 'calibrated' || roomNotice.kind === 'applied' ? (
+        <div className="mt-3 space-y-2">
+          <button
+            type="button"
+            onClick={toggleRoomAb}
+            className="w-full rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-black"
+          >
+            {roomAbOn ? 'Ouvir sem calibração' : 'Ouvir com calibração'}
+          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={dismissRoomNotice}
+              className="flex-1 rounded-xl border border-white/25 px-3 py-2 text-sm text-white"
+            >
+              Manter assim
+            </button>
+            <button
+              type="button"
+              onClick={deleteRoomProfile}
+              className="flex-1 rounded-xl border border-red-400/50 px-3 py-2 text-sm text-red-300"
+            >
+              Apagar perfil
+            </button>
+          </div>
         </div>
       ) : (
         <button
