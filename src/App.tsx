@@ -30,6 +30,7 @@ import MiniPlayer from '@/components/MiniPlayer';
 // montado só depois do áudio/clipe — nunca bloqueia o play.
 const MusinhoChat = React.lazy(() => import('@/components/MusinhoChat'));
 const PerguntasMusinho = React.lazy(() => import('@/components/PerguntasMusinho'));
+const SomDaRadio = React.lazy(() => import('@/components/SomDaRadio'));
 import PlayerModal from '@/components/PlayerModal';
 import AudioSetup from '@/components/AudioSetup';
 import SongPage from '@/components/SongPage';
@@ -150,6 +151,9 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
           </div>
         </section>
         <About />        <TeamSection />
+        <React.Suspense fallback={null}>
+          <SomDaRadio />
+        </React.Suspense>
         <React.Suspense fallback={null}>
           <PerguntasMusinho />
         </React.Suspense>
