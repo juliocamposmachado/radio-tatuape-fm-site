@@ -12,6 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { JUKEBOX_API_URL } from '@/data/site';
+import SeloSentinela from './SeloSentinela';
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-white/10 bg-rock-black/60 px-4 py-3 text-white placeholder:text-white/30 outline-none transition focus:border-rock-red/60';
@@ -711,6 +712,10 @@ export default function Jukebox() {
             </div>
           </div>
         )}
+
+        <div className="mx-auto mt-6 max-w-2xl">
+          <SeloSentinela compacto />
+        </div>
 
         {apiOnline === true && (
           <div className="card-rock mx-auto mt-6 max-w-5xl p-6">

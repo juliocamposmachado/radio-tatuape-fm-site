@@ -1,6 +1,7 @@
 import { Radio, MapPin } from 'lucide-react';
 import { RADIO, NAV_LINKS } from '@/data/site';
 import AgradecimentoMeta from './AgradecimentoMeta';
+import SeloSentinela from './SeloSentinela';
 
 export default function Footer() {
   function handleNav(href: string) {
@@ -76,6 +77,9 @@ export default function Footer() {
 
         {/* Agradecimento à Meta + código do Julio (temporário — ver AgradecimentoMeta.tsx) */}
         <AgradecimentoMeta />
+
+        {/* Selo Sentinela Anti-Golpe (ver SeloSentinela.tsx) */}
+        <SeloSentinela />
 
         <div className="mt-12 border-t border-white/10 pt-6 text-center">
           <p className="text-sm text-white/50">
