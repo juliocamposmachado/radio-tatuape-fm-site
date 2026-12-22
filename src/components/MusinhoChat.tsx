@@ -208,11 +208,14 @@ export default function MusinhoChat() {
           --musinho-cor:${humorInfo.cor};
           --musinho-brilho:${humorInfo.brilho};
           border:2px solid var(--musinho-cor);
-          box-shadow:0 0 0 3px color-mix(in srgb, var(--musinho-cor) 24%, transparent), 0 0 22px var(--musinho-brilho), 0 10px 24px rgba(0,0,0,.28);
+          box-shadow:0 0 0 3px color-mix(in srgb, var(--musinho-cor) 24%, transparent), 0 0 12px color-mix(in srgb, var(--musinho-brilho) 55%, transparent), 0 10px 24px rgba(0,0,0,.45);
           transition:border-color .5s ease, box-shadow .5s ease, background-color .5s ease;
         }
         .musinho-halo {
-          background:radial-gradient(circle, var(--musinho-brilho) 0%, transparent 68%);
+          /* Brilho contido (jogo dos erros, Julio 2026-12-22): halo
+             lavado/branco demais no Philips — centro escuro, cor só
+             na borda do círculo. */
+          background:radial-gradient(circle, rgba(7,16,24,.88) 0%, rgba(7,16,24,.55) 55%, transparent 78%);
           animation:musinho-energia 2.4s ease-in-out infinite;
           transition:background .5s ease;
         }
@@ -237,10 +240,9 @@ export default function MusinhoChat() {
         <button
           onClick={abrir}
           aria-label="Conversar com o DJ Musinho"
-          className="fixed right-4 z-40 flex flex-col items-center gap-1"
-          style={{ bottom: 'calc(72px + env(safe-area-inset-bottom, 0px) + 14px)' }}
+          className="fixed right-3 z-40 flex flex-col items-center gap-1 bottom-[calc(148px+env(safe-area-inset-bottom,0px))] sm:right-4 sm:bottom-[calc(86px+env(safe-area-inset-bottom,0px))]"
         >
-          <span className="musinho-palco relative block h-16 w-16 overflow-hidden rounded-full bg-[#071018]">
+          <span className="musinho-palco relative block h-12 w-12 overflow-hidden rounded-full bg-[#071018] sm:h-16 sm:w-16">
             <span className="musinho-halo absolute inset-0" aria-hidden="true" />
             {(Object.keys(SPRITES) as Humor[]).map((pose) => (
               <img
@@ -248,7 +250,7 @@ export default function MusinhoChat() {
                 src={SPRITES[pose]}
                 alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
                 aria-hidden={pose !== humorAtual}
-                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-17px] left-1/2 h-[88px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-12px] left-1/2 h-[66px] w-auto max-w-none -translate-x-1/2 object-contain sm:bottom-[-17px] sm:h-[88px] ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
                 loading="lazy"
                 draggable={false}
               />

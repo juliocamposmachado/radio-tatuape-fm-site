@@ -967,24 +967,16 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               transition: 'opacity 900ms ease',
             }}
           >
+            {/* Só ambiente desfocado e escuro aqui atrás (jogo dos
+                erros, Julio 2026-12-22): a capa nítida mora no card
+                "tocando agora" do Hero, sem texto por cima. Fundo
+                lavado no Philips corrigido: brightness 0,55 -> 0,32. */}
             <img
               src={albumArt}
               alt=""
               className="absolute inset-0 h-full w-full scale-110 object-cover"
-              style={{ filter: 'blur(16px) brightness(0.55)' }}
+              style={{ filter: 'blur(24px) brightness(0.32) saturate(1.1)' }}
             />
-            <img
-              src={albumArt}
-              alt=""
-              className="hero-cover-zoom absolute left-1/2 top-1/2 rounded-2xl shadow-2xl"
-              style={{
-                width: 'min(46vmin, 420px)',
-                height: 'min(46vmin, 420px)',
-                objectFit: 'cover',
-                transform: 'translate(-50%, -50%)',
-              }}
-            />
-            <style>{`@keyframes heroCoverZoom{0%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(1.07)}}.hero-cover-zoom{animation:heroCoverZoom 18s ease-in-out infinite alternate}`}</style>
           </div>
         )}
         {/* Fundo ambiente do clipe: o proprio clipe desfocado atras do
@@ -998,7 +990,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             style={{
               opacity: isPlaying ? 1 : 0,
               transition: 'opacity 900ms ease',
-              filter: 'blur(28px) brightness(0.5) saturate(1.2)',
+              filter: 'blur(28px) brightness(0.3) saturate(1.1)',
             }}
           />
         )}

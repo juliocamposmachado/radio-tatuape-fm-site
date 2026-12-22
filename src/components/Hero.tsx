@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Check, Play, Smartphone, X } from 'lucide-react';
 import { RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
+import { useRadioStatus } from '@/hooks/useRadioStatus';
+import { identifyTrack } from '@/utils/songTitle';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import Equalizer from './Equalizer';
 import HeroVideoBackground from './HeroVideoBackground';
@@ -26,6 +28,8 @@ interface HeroProps {
 
 export default function Hero({ onListenLive, recolhido }: HeroProps) {
   const { status, toggle } = usePlayer();
+  const { metadata, albumArt } = useRadioStatus();
+  const faixa = identifyTrack(metadata.currentSong);
   const isPlaying = status === 'playing';
   const { canInstall, installed, promptInstall } = useInstallPrompt();
   const [showInstallHelp, setShowInstallHelp] = useState(false);
@@ -67,7 +71,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
       {/* Celular: fundo de chamas em loop (Julio 2026-12-19) — o logo
           some no mobile, o fogo assume o fundo. Desktop: logo animado. */}
       <video
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 lg:hidden"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45 lg:hidden"
         src={`${import.meta.env.BASE_URL}videos/chamas-loop.mp4`}
         poster={`${import.meta.env.BASE_URL}videos/chamas-poster.jpg`}
         autoPlay
@@ -138,6 +142,33 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras
           lendárias aos B-Sides que você quase nunca ouve.
         </p>
+
+        {/* Card da faixa tocando (jogo dos erros, Julio 2026-12-22):
+            capa nítida em lugar próprio, legível, sem texto por cima —
+            acompanha a música pelo estado compartilhado. */}
+        {albumArt && (faixa.artist || faixa.title) && (
+          <div className="mt-6 flex max-w-[92vw] items-center gap-3 rounded-2xl border border-white/15 bg-black/60 py-2 pl-2 pr-4 text-left shadow-2xl backdrop-blur-md animate-fadeUp">
+            <img
+              src={albumArt}
+              alt={`Capa de ${faixa.title || 'faixa tocando'}`}
+              className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
+              loading="lazy"
+            />
+            <span className="min-w-0">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-rock-gold">
+                Tocando agora
+              </span>
+              <span className="block truncate font-condensed text-lg font-bold leading-tight text-white">
+                {faixa.title || metadata.currentSong}
+              </span>
+              {faixa.artist && (
+                <span className="block truncate text-sm leading-tight text-white/75">
+                  {faixa.artist}
+                </span>
+              )}
+            </span>
+          </div>
+        )}
 
         <div className="hero-buttons mx-auto mt-6 flex w-full max-w-xs flex-col items-center gap-3 sm:max-w-sm">
           <button onClick={handlePrimary} className="btn-rock-primary w-full text-lg">
