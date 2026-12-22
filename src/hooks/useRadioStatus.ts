@@ -147,9 +147,12 @@ async function resolveAlbumArt(artist: string, title: string): Promise<string | 
   }
 
   let best: { score: number; url: string } | null = null;
-  for (const attempt of attempts) {
-    if (!attempt.term) continue;
-    const results = await searchStore(attempt.term, attempt.country);
+  // Buscas em paralelo (antes sequenciais: até 4 idas ao iTunes, a capa
+  // chegava quase no fim da música — Julio 2026-12-22 18:14).
+  const allResults = await Promise.all(
+    attempts.filter((a) => a.term).map((a) => searchStore(a.term, a.country)),
+  );
+  for (const results of allResults) {
     for (const r of results) {
       if (!r.artworkUrl100) continue;
       const sa = matchScore(artist, r.artistName || '');
@@ -161,7 +164,6 @@ async function resolveAlbumArt(artist: string, title: string): Promise<string | 
         }
       }
     }
-    if (best && best.score >= 6) break;
   }
   return best ? best.url : null;
 }
