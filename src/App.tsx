@@ -46,44 +46,59 @@ const Roadmap = React.lazy(() => import('@/components/Roadmap'));
 // barra do player. Zero peso para quem não abre.
 const SessaoClipe = React.lazy(() => import('@/components/SessaoClipe'));
 
-function SessaoClipeGate() {
+// Gate genérico de seção lazy (correção 2026-12-22, relato do Julio:
+// "achei o botão, mas não tem conteúdo"). Causa: a rolagem disparava
+// 350 ms após o toque, antes do chunk montar no celular — a seção
+// nascia no fim da página, fora da tela, e parecia vazia. Agora:
+// placeholder visível imediato com o mesmo id, e rolagem repetida
+// até a seção real existir (máx. ~4 s, só após o toque do ouvinte).
+function SecaoLazyGate({ evento, id, titulo, children }: { evento: string; id: string; titulo: string; children: React.ReactNode }) {
   const [aberto, setAberto] = useState(false);
   useEffect(() => {
-    const abrir = () => {
-      setAberto(true);
-      window.setTimeout(() => {
-        document.querySelector('#sessao-clipe')?.scrollIntoView({ behavior: 'smooth' });
-      }, 350);
+    const abrir = () => setAberto(true);
+    window.addEventListener(evento, abrir);
+    return () => window.removeEventListener(evento, abrir);
+  }, [evento]);
+  useEffect(() => {
+    if (!aberto) return;
+    let tentativas = 0;
+    const rolar = () => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      tentativas += 1;
+      if (tentativas < 10) timer = window.setTimeout(rolar, 400);
     };
-    window.addEventListener('clipes:abrir', abrir);
-    return () => window.removeEventListener('clipes:abrir', abrir);
-  }, []);
+    let timer = window.setTimeout(rolar, 60);
+    return () => window.clearTimeout(timer);
+  }, [aberto, id]);
   if (!aberto) return null;
   return (
-    <React.Suspense fallback={null}>
-      <SessaoClipe />
+    <React.Suspense
+      fallback={
+        <section id={id} className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14" aria-live="polite">
+          <p className="section-eyebrow">{titulo}</p>
+          <p className="mt-3 text-white/70">Carregando…</p>
+        </section>
+      }
+    >
+      {children}
     </React.Suspense>
   );
 }
 
-function RoadmapGate() {
-  const [aberto, setAberto] = useState(false);
-  useEffect(() => {
-    const abrir = () => {
-      setAberto(true);
-      // Espera o chunk montar e rola até a seção.
-      window.setTimeout(() => {
-        document.querySelector('#roadmap')?.scrollIntoView({ behavior: 'smooth' });
-      }, 350);
-    };
-    window.addEventListener('roadmap:abrir', abrir);
-    return () => window.removeEventListener('roadmap:abrir', abrir);
-  }, []);
-  if (!aberto) return null;
+function SessaoClipeGate() {
   return (
-    <React.Suspense fallback={null}>
+    <SecaoLazyGate evento="clipes:abrir" id="sessao-clipe" titulo="Sessão Videoclipe">
+      <SessaoClipe />
+    </SecaoLazyGate>
+  );
+}
+
+function RoadmapGate() {
+  return (
+    <SecaoLazyGate evento="roadmap:abrir" id="roadmap" titulo="Roadmap">
       <Roadmap />
-    </React.Suspense>
+    </SecaoLazyGate>
   );
 }
 

@@ -36,7 +36,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
   // Layout pelo tamanho da tela (só muda ao girar/redimensionar a tela,
   // nunca por mudança de estado do player ou da música).
   const tier = useViewportTier();
-  const showVolume = useMinWidth(600);
+  const showVolume = useMinWidth(640);
   const showEqualizer = tier === 'md' || tier === 'lg';
 
   const statusLabel = isConnecting ? 'Conectando…' : isOffline ? 'Offline' : 'Ao Vivo';
@@ -46,7 +46,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 max-w-[100vw] transform-gpu overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]" style={{ maxHeight: 'calc(72px + env(safe-area-inset-bottom, 0px))' }}>
+    <div className="fixed inset-x-0 bottom-0 z-50 max-w-[100vw] transform-gpu overflow-hidden border-t border-white/10 bg-rock-graphite/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.55)] backdrop-blur-md lg:left-[72px]" >
       {/* Indicador de conexão: faixa estática (só opacidade pulsa).
           Sem deslocamento horizontal — nada se mexe na barra. */}
       {isConnecting && (
@@ -58,10 +58,10 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
 
       {/* Altura FIXA: 64px no celular, 72px a partir de sm.
           min/max travam qualquer tentativa de crescer/encolher. */}
-      <div className="mx-auto flex h-16 max-h-16 min-h-16 w-full max-w-7xl items-center gap-3 overflow-hidden pl-4 pr-6 sm:h-[72px] sm:max-h-[72px] sm:min-h-[72px] sm:pl-6 sm:pr-10 lg:pl-8 lg:pr-16">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 overflow-hidden px-3 py-2 sm:h-[72px] sm:max-h-[72px] sm:min-h-[72px] sm:flex-nowrap sm:gap-3 sm:py-0 sm:pl-6 sm:pr-10 lg:pl-8 lg:pr-16">
         <button
           onClick={onExpand}
-          className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden text-left"
+          className="order-1 flex min-w-0 flex-1 basis-[calc(100%-56px)] items-center gap-3 overflow-hidden text-left sm:order-none sm:h-full sm:basis-auto"
           aria-label={`Abrir player completo — tocando agora: ${songLabel}`}
         >
           <span
@@ -96,7 +96,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
             de mudo/volume troca sem empurrar nada. */}
         {showVolume && (
           <div
-            className={`flex shrink-0 items-center justify-end gap-2 overflow-hidden ${
+            className={`order-7 flex shrink-0 items-center justify-end gap-2 overflow-hidden sm:order-none ${
               tier === 'lg' ? 'w-[132px]' : 'w-[92px]'
             }`}
           >
@@ -140,7 +140,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           aria-label={roomCalibrated ? 'Som calibrado — abrir opções de calibração do ambiente' : 'Melhorar meu som — calibrar o som para este ambiente'}
           title={roomCalibrated ? 'Som calibrado para este ambiente' : 'Melhorar meu som'}
           data-testid="melhorar-meu-som"
-          className={`flex h-11 shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-3 font-condensed text-xs font-semibold uppercase tracking-wide transition-colors sm:text-sm ${
+          className={`order-3 flex h-11 min-w-0 flex-1 shrink items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-2 font-condensed text-[11px] font-semibold uppercase tracking-wide transition-colors sm:order-none sm:flex-none sm:shrink-0 sm:px-3 sm:text-sm ${
             roomCalibrated
               ? 'border-rock-gold/60 text-rock-gold hover:border-rock-gold'
               : 'border-white/25 text-white/85 hover:border-rock-gold hover:text-rock-gold'
@@ -169,7 +169,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           aria-label="Ajustar som"
           title="Ajustar som"
           data-testid="ajustar-som-mini"
-          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-red hover:text-rock-red"
+          className="order-4 flex h-11 w-11 sm:order-none shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-red hover:text-rock-red"
         >
           <SlidersHorizontal className="h-5 w-5" />
         </button>
@@ -179,7 +179,7 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
         <button
           onClick={isOffline ? retry : toggle}
           aria-label={isOffline ? 'Tentar reconectar' : isPlaying ? 'Pausar' : 'Ouvir'}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-white transition-colors ${
+          className={`order-2 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-white sm:order-none transition-colors ${
             isOffline
               ? 'border border-white/20 hover:border-rock-red hover:text-rock-red'
               : 'bg-rock-red shadow-glow hover:bg-rock-red-bright'
@@ -204,9 +204,10 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           aria-label="Sessão Videoclipe — programação de clipes da rádio"
           title="Sessão Videoclipe"
           data-testid="clipes-mini"
-          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-gold hover:text-rock-gold"
+          className="order-5 flex h-11 shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-white/15 px-2 font-condensed text-[11px] font-semibold uppercase tracking-wide text-white/85 transition-colors hover:border-rock-gold hover:text-rock-gold sm:order-none sm:w-11 sm:px-0"
         >
-          <Clapperboard className="h-5 w-5" />
+          <Clapperboard className="h-[18px] w-[18px] shrink-0" />
+          <span className="sm:hidden">Clipes</span>
         </button>
 
         {/* Roadmap / Nossa história (pedido do Julio, 2026-12-22):
@@ -219,9 +220,10 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           aria-label="Roadmap — nossa história, linha do tempo da rádio"
           title="Roadmap — nossa história"
           data-testid="roadmap-mini"
-          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-gold hover:text-rock-gold"
+          className="order-6 flex h-11 shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-white/15 px-2 font-condensed text-[11px] font-semibold uppercase tracking-wide text-white/85 transition-colors hover:border-rock-gold hover:text-rock-gold sm:order-none sm:w-11 sm:px-0"
         >
-          <Milestone className="h-5 w-5" />
+          <Milestone className="h-[18px] w-[18px] shrink-0" />
+          <span className="sm:hidden">Roadmap</span>
         </button>
       </div>
     </div>

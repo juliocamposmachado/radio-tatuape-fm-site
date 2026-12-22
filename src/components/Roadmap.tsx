@@ -112,7 +112,7 @@ const MARCOS: Marco[] = [
 
 export default function Roadmap() {
   return (
-    <section id="roadmap" className="py-20 sm:py-28">
+    <section id="roadmap" className="scroll-mt-20 py-20 sm:py-28">
       <div className="container-rock">
         <p className="section-eyebrow">Roadmap</p>
         <h2 className="section-title mt-2">NOSSA HISTÓRIA</h2>

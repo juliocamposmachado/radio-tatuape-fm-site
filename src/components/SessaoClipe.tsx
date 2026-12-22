@@ -140,7 +140,7 @@ export default function SessaoClipe() {
   }
 
   return (
-    <section id="sessao-clipe" className="mx-auto w-full max-w-6xl px-4 py-14">
+    <section id="sessao-clipe" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14">
       <div className="mb-2 flex items-center gap-3">
         <Clapperboard className="h-7 w-7 text-rock-gold" />
         <h2 className="text-3xl font-black uppercase tracking-wide text-white">
