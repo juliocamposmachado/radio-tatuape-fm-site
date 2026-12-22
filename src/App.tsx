@@ -41,6 +41,30 @@ const EmissionPanel = React.lazy(() => import('@/components/EmissionPanel'));
 // demanda total — só carrega quando o ouvinte toca no botão discreto
 // no canto da barra do player. Zero peso para quem não abre.
 const Roadmap = React.lazy(() => import('@/components/Roadmap'));
+// Sessão Videoclipe (pedido do Julio, 2026-12-22): chunk sob demanda
+// total — só carrega quando o ouvinte toca no botão de clipes na
+// barra do player. Zero peso para quem não abre.
+const SessaoClipe = React.lazy(() => import('@/components/SessaoClipe'));
+
+function SessaoClipeGate() {
+  const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    const abrir = () => {
+      setAberto(true);
+      window.setTimeout(() => {
+        document.querySelector('#sessao-clipe')?.scrollIntoView({ behavior: 'smooth' });
+      }, 350);
+    };
+    window.addEventListener('clipes:abrir', abrir);
+    return () => window.removeEventListener('clipes:abrir', abrir);
+  }, []);
+  if (!aberto) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <SessaoClipe />
+    </React.Suspense>
+  );
+}
 
 function RoadmapGate() {
   const [aberto, setAberto] = useState(false);
@@ -205,6 +229,7 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
         <Location />
         <SocialLinks />
         <MuseInvite />
+        <SessaoClipeGate />
         <RoadmapGate />
       </main>
 

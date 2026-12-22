@@ -1,4 +1,4 @@
-import { Play, Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal, Milestone } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal, Milestone, Clapperboard } from 'lucide-react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { useViewportTier, useMinWidth } from '@/hooks/useViewportTier';
@@ -194,6 +194,19 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           ) : (
             <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
           )}
+        </button>
+
+        {/* Sessão Videoclipe (pedido do Julio, 2026-12-22): entrada
+            clara na barra, caixa fixa 44×44, seção em chunk lazy que
+            só carrega ao abrir. A barra nunca muda de altura. */}
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent('clipes:abrir'))}
+          aria-label="Sessão Videoclipe — programação de clipes da rádio"
+          title="Sessão Videoclipe"
+          data-testid="clipes-mini"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-gold hover:text-rock-gold"
+        >
+          <Clapperboard className="h-5 w-5" />
         </button>
 
         {/* Roadmap / Nossa história (pedido do Julio, 2026-12-22):
