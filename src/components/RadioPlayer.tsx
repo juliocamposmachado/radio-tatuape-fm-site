@@ -141,7 +141,7 @@ export default function RadioPlayer() {
             </span>
             <span className="flex items-center gap-1.5">
               <Gauge className="h-4 w-4 text-rock-gold" />
-              {metadata.bitrate || 64} kbps
+              {metadata.bitrate || 128} kbps
             </span>
           </div>
         )}

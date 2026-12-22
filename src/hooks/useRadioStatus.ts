@@ -252,7 +252,7 @@ async function pollOnce() {
     const resp = await fetch(RADIO_STATUS_URL);
     if (!resp.ok) throw new Error('fetch failed');
     const data: RadioMetadata = await resp.json();
-    if (!data.bitrate || data.bitrate < 16) data.bitrate = 64;
+    if (!data.bitrate || data.bitrate < 16) data.bitrate = 128;
     if (data.nextSong && /<\/?[a-z][^>]*>/i.test(data.nextSong)) data.nextSong = '';
     data.currentSong = normalizeSongTitle(data.currentSong);
     data.nextSong = normalizeSongTitle(data.nextSong);
