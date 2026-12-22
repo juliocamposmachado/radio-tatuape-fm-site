@@ -81,9 +81,9 @@ function canUseBackgroundVideo(): boolean {
   if (document.documentElement.dataset.radioDesktopApp === '1') return false;
   if (navigator.userAgent.includes('Electron')) return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  // Celular: sem video de fundo (Julio 2026-12-19) — no mobile fica a
-  // capa do album / logo animado; o clipe e so na versao desktop.
-  if (window.matchMedia('(max-width: 1023px)').matches) return false;
+  // Celular: clipe de fundo liberado (Julio 2026-12-22, "parou os
+  // clipes de fundo") — mudo, playsinline, e as proteções abaixo
+  // (economia de dados, rede 2g, movimento reduzido) continuam valendo.
 
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
   if (connection?.saveData) return false;
@@ -956,13 +956,14 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             Fundo desfocado da própria capa + capa nítida ao centro com
             zoom lento — nunca só o logo parado. Some com fade quando o
             clipe entra. */}
-        {allowed && albumArt && (
+        {albumArt && (
           <div
             className="absolute inset-0"
             style={{
-              // Capa só como transição curta (durante o bumper); o
-              // estado sem clipe padrão é o vídeo da casa (Julio, 18:36).
-              opacity: !isPlaying && bumperActive ? 1 : 0,
+              // Capa aparece sempre que nenhum clipe está tocando
+              // (Julio, 2026-12-22: "era música capa, nem as capas
+              // aparecendo" — antes ela só surgia no bumper).
+              opacity: !isPlaying ? 1 : 0,
               transition: 'opacity 900ms ease',
             }}
           >

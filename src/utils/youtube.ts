@@ -262,6 +262,8 @@ export interface TrackInfo {
    * sincronizado (offset medido < 0,6s). Fora do padrão → vídeo da casa.
    */
   padraoOk: boolean;
+  /** Clipe aprovado no catálogo (clipe_aprovado): conferido p/ tela. */
+  aprovado: boolean;
   /**
    * Clipes comprovados errados para ESTA faixa (lista de não usar,
    * clipes-rejeitados.json na VM): nunca exibir de novo.
@@ -291,7 +293,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
   const cached = infoCache.get(key);
   if (cached) return cached;
   const promise = (async (): Promise<TrackInfo> => {
-    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, padraoOk: false, rejeitados: [] };
+    const empty: TrackInfo = { duration: 0, videoId: '', videoOffset: 0, ritmoBpm: 0, ritmoFase: 0, padraoOk: false, aprovado: false, rejeitados: [] };
     try {
       const q = encodeURIComponent(`${artist} ${title}`.trim());
       const resp = await fetchWithTimeout(`${JUKEBOX_API_URL}/catalog?q=${q}`);
@@ -306,6 +308,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
           ritmo_bpm?: number | null;
           ritmo_fase?: number | null;
           padrao_ok?: boolean | null;
+          clipe_aprovado?: boolean | null;
           clipes_rejeitados?: string[] | null;
         }>;
       };
@@ -326,6 +329,7 @@ export function getTrackInfo(artist: string, title: string): Promise<TrackInfo> 
             ? tr.ritmo_fase
             : 0,
         padraoOk: tr.padrao_ok === true,
+        aprovado: tr.clipe_aprovado === true,
         rejeitados: Array.isArray(tr.clipes_rejeitados)
           ? tr.clipes_rejeitados.filter((x) => typeof x === 'string' && isValidVideoId(x))
           : [],
@@ -450,11 +454,16 @@ export async function resolveExactClip(artist: string, title: string): Promise<s
     verified &&
     isValidVideoId(verified) &&
     !info.rejeitados.includes(verified) &&
-    (info.padraoOk || info.ritmoBpm > 0)
+    (info.padraoOk || info.aprovado || info.ritmoBpm > 0)
   ) {
     return verified;
   }
-  if (!info.padraoOk) return '';
+  // Correção 2026-12-22 (relato do Julio: "parou os clipes de fundo"):
+  // o portão só-padrao_ok deixava o fundo sem clipe em quase toda faixa
+  // (padrao_ok é raríssimo no catálogo e a busca está desligada).
+  // Clipe exato aprovado no catálogo (clipe_aprovado) também toca —
+  // é o mesmo conjunto da Sessão Videoclipe. Rejeitados seguem fora.
+  if (!info.padraoOk && !info.aprovado) return '';
   return info.rejeitados.includes(info.videoId) ? '' : info.videoId;
 }
 
