@@ -153,6 +153,29 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     cardsTimerRef.current = window.setTimeout(() => setShowCards(false), 9000);
   }, []);
 
+  // Pré-resolução do clipe das próximas faixas (Julio, 2026-12-22,
+  // "as artes ficam depois que troca de musica"): aquece os caches de
+  // resolveExactClip/findYouTubeVideo/getTrackInfo antes da troca, pra
+  // o fundo entrar junto com o título em vez de segundos depois.
+  const warmedRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!allowed || !metadata.online) return;
+    const futuras = [metadata.nextSong, ...(metadata.proximas || [])]
+      .filter(Boolean)
+      .slice(0, 2);
+    for (const raw of futuras) {
+      const t = identifyTrack(raw);
+      if (!t.artist || !t.title) continue;
+      const chave = `${t.artist}|${t.title}|${t.version || ''}`.toLowerCase();
+      if (chave === trackKey || warmedRef.current.has(chave)) continue;
+      warmedRef.current.add(chave);
+      const tituloCheio = t.version ? `${t.title} (${t.version})` : t.title;
+      resolveExactClip(t.artist, tituloCheio).catch(() => '');
+      getTrackInfo(t.artist, tituloCheio).catch(() => null);
+      findYouTubeVideo(t.artist, t.title, t.version || '', true).catch(() => []);
+    }
+  }, [allowed, metadata.online, metadata.nextSong, metadata.proximas, trackKey]);
+
   // Transição de faixa: cards de cortesia enquanto o próximo clipe entra.
   useEffect(() => {
     if (prevTrackKeyRef.current && trackKey && prevTrackKeyRef.current !== trackKey) {

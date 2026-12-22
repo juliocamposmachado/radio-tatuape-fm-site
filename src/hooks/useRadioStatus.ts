@@ -7,6 +7,7 @@ export interface RadioMetadata {
   online: boolean;
   currentSong: string;
   nextSong: string;
+  proximas?: string[];
   listeners: number;
   bitrate: number;
   peakListeners: number;
@@ -37,7 +38,11 @@ export interface NowPlayingSnapshot {
   updatedAt: number;
 }
 
-const POLL_INTERVAL = 5000;
+// 2,5s (antes 5s, Julio 2026-12-22 "as artes ficam depois que troca
+// de musica"): resposta tem ~1,5 KB e cache de 10s na API protege a
+// VM; custo ~0,6 KB/s por ouvinte vs 16 KB/s do stream (~4%).
+// Aba oculta não polla; leitura em voo não empilha outra.
+const POLL_INTERVAL = 2500;
 const ART_CACHE: Record<string, string> = {};
 const ART_FETCHING: Record<string, Promise<string | null>> = {};
 
@@ -207,6 +212,27 @@ const EMPTY_NOW: NowPlayingSnapshot = {
 let shared: SharedState = { metadata: EMPTY, loading: true, error: false, nowPlaying: EMPTY_NOW };
 const listeners = new Set<() => void>();
 let pollStarted = false;
+let pollInFlight = false;
+const PRELOADED_IMG = new Set<string>();
+
+// Pré-carga da capa das próximas faixas (API estima as próximas 3 da
+// grade): quando a troca acontece, a capa já está resolvida e com a
+// imagem no cache do navegador — título e capa entram no mesmo
+// instante, sem os ~1-4s de busca iTunes depois da troca.
+function preloadNextArt(data: RadioMetadata) {
+  const futuras = [data.nextSong, ...(data.proximas || [])].filter(Boolean).slice(0, 3);
+  for (const raw of futuras) {
+    const t = identifyTrack(raw);
+    if (!t.artist || !t.title) continue;
+    fetchAlbumArt(t.artist, t.title).then((url) => {
+      if (url && !PRELOADED_IMG.has(url)) {
+        PRELOADED_IMG.add(url);
+        const img = new Image();
+        img.src = url;
+      }
+    });
+  }
+}
 let prevSong = '';
 let localHistory: string[] = [];
 let trackVersion = 0;
@@ -217,6 +243,9 @@ function emit(patch: Partial<SharedState>) {
 }
 
 async function pollOnce() {
+  if (pollInFlight) return;
+  if (typeof document !== 'undefined' && document.hidden && shared.metadata.updatedAt) return;
+  pollInFlight = true;
   try {
     const resp = await fetch(RADIO_STATUS_URL);
     if (!resp.ok) throw new Error('fetch failed');
@@ -225,6 +254,7 @@ async function pollOnce() {
     if (data.nextSong && /<\/?[a-z][^>]*>/i.test(data.nextSong)) data.nextSong = '';
     data.currentSong = normalizeSongTitle(data.currentSong);
     data.nextSong = normalizeSongTitle(data.nextSong);
+    data.proximas = (data.proximas || []).map(normalizeSongTitle).filter(Boolean);
     data.history = (data.history || []).map(normalizeSongTitle).filter(Boolean);
     if (data.online && data.currentSong && data.currentSong !== prevSong) {
       prevSong = data.currentSong;
@@ -244,12 +274,16 @@ async function pollOnce() {
       const track = identifyTrack(data.currentSong);
       const artist = track.artist || '';
       const title = track.title || '';
+      // Capa pré-carregada entra JUNTO com o título, no mesmo snapshot.
+      const cachedArt = artist && title ? ART_CACHE[`${artist}::${title}`] : undefined;
       nowPlaying = {
-        trackId: `v${version}`, artist, title, cover: null,
-        coverSource: 'none', confidence: artist && title ? 50 : 20,
+        trackId: `v${version}`, artist, title,
+        cover: cachedArt || null,
+        coverSource: cachedArt ? 'itunes' : cachedArt === '' ? 'fallback' : 'none',
+        confidence: cachedArt ? 70 : artist && title ? 50 : 20,
         rawSong: data.currentSong, updatedAt: Date.now(),
       };
-      if (artist && title) {
+      if (artist && title && cachedArt === undefined) {
         fetchAlbumArt(artist, title).then((url) => {
           if (version !== trackVersion) return; // faixa já trocou: descarta
           if (shared.nowPlaying.trackId !== `v${version}`) return;
@@ -266,8 +300,11 @@ async function pollOnce() {
       }
     }
     emit({ metadata: data, loading: false, error: false, nowPlaying });
+    preloadNextArt(data);
   } catch {
     emit({ error: true, loading: false });
+  } finally {
+    pollInFlight = false;
   }
 }
 
@@ -276,6 +313,9 @@ function ensurePolling() {
   pollStarted = true;
   pollOnce();
   setInterval(pollOnce, POLL_INTERVAL);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollOnce();
+  });
 }
 
 export function useRadioStatus() {
