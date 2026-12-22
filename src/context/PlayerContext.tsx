@@ -78,6 +78,10 @@ interface PlayerState {
   roomProgress: number;
   calibrateRoom: () => Promise<void>;
   dismissRoomNotice: () => void;
+  // Botão visível "Melhorar meu som" no player (Julio, 2026-12-21):
+  // stub leve; o fluxo inteiro continua no chunk lazy.
+  roomCalibrated: boolean;
+  openRoomCalibration: () => void;
   // Painel de emissão (chunk lazy): espectro ao vivo do que o site
   // envia + emissão × recepção durante a calibração. Aqui só o
   // estado aberto/fechado, o acesso ao analyser existente e a
@@ -138,7 +142,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Correção do ambiente ativo (dB por banda); zeros = sem perfil,
   // comportamento idêntico ao de antes da Equalização Ativa.
   const roomCorrectionRef = useRef<number[]>([0, 0, 0, 0]);
-  const roomControllerRef = useRef<{ check: () => Promise<void>; calibrate: () => Promise<void>; dismiss: () => void; toggleAb: () => void; deleteProfile: () => void } | null>(null);
+  const roomControllerRef = useRef<{ check: () => Promise<void>; calibrate: () => Promise<void>; dismiss: () => void; toggleAb: () => void; deleteProfile: () => void; offer: () => Promise<void> } | null>(null);
+  const [roomCalibrated, setRoomCalibrated] = useState(false);
   const [roomNotice, setRoomNotice] = useState<PlayerState['roomNotice']>(null);
   const [roomMeasuring, setRoomMeasuring] = useState(false);
   const [roomProgress, setRoomProgress] = useState(0);
@@ -536,6 +541,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           if (correcaoDb.some((v) => v !== 0)) void ensureEq();
         },
         setNotice: setRoomNotice,
+        setCalibrated: setRoomCalibrated,
         setMeasuring: setRoomMeasuring,
         setProgress: setRoomProgress,
         setAbOn: setRoomAbOn,
@@ -548,6 +554,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
   const checkEnvironment = () => void roomController().then((c) => c.check()).catch(() => undefined);
   const calibrateRoom = async () => { (await roomController()).calibrate(); };
+  const openRoomCalibration = () => void roomController().then((c) => c.offer()).catch(() => undefined);
   const toggleRoomAb = () => roomControllerRef.current?.toggleAb();
   const deleteRoomProfile = () => roomControllerRef.current?.deleteProfile();
   const dismissRoomNotice = () => {
@@ -758,7 +765,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomAbOn,
       calibrateRoom,
       dismissRoomNotice,
-      roomAbOn,
+      roomCalibrated,
+      openRoomCalibration,
       toggleRoomAb,
       deleteRoomProfile,
       emissionOpen,
@@ -783,6 +791,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       roomMeasuring,
       roomProgress,
       roomAbOn,
+      roomCalibrated,
       emissionOpen,
       openSetup,
       closeSetup,

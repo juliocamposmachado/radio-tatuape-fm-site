@@ -76,6 +76,13 @@ export default function RoomCalibrationCard() {
           <div className="flex gap-2">
             <button
               type="button"
+              onClick={() => void calibrateRoom()}
+              className="flex-1 rounded-xl border border-white/25 px-3 py-2 text-sm text-white"
+            >
+              Recalibrar
+            </button>
+            <button
+              type="button"
               onClick={dismissRoomNotice}
               className="flex-1 rounded-xl border border-white/25 px-3 py-2 text-sm text-white"
             >

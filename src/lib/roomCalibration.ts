@@ -323,6 +323,8 @@ export interface RoomDeps {
   setMeasuring: (b: boolean) => void;
   setProgress: (f: number) => void;
   setAbOn: (on: boolean) => void;
+  /** Ambiente atual tem perfil calibrado (rótulo do botão no player). */
+  setCalibrated?: (calibrated: boolean) => void;
   /** Amostra ao vivo p/ o painel de emissão (null = medição acabou). */
   setLiveMeasurement?: (sample: LiveMeasurementSample | null) => void;
 }
@@ -354,6 +356,7 @@ export function createRoomController(deps: RoomDeps) {
         activeCorrection = profile.correcaoDb;
         abOn = true;
         deps.setAbOn(true);
+        deps.setCalibrated?.(true);
         deps.applyCorrection(profile.correcaoDb);
         notify({
           kind: 'applied',
@@ -434,6 +437,7 @@ export function createRoomController(deps: RoomDeps) {
       activeCorrection = result.correcaoDb;
       abOn = true;
       deps.setAbOn(true);
+      deps.setCalibrated?.(true);
       deps.applyCorrection(result.correcaoDb);
       notify({
         kind: 'calibrated',
@@ -472,6 +476,7 @@ export function createRoomController(deps: RoomDeps) {
     activeCorrection = null;
     abOn = true;
     deps.setAbOn(true);
+    deps.setCalibrated?.(false);
     deps.applyCorrection([0, 0, 0, 0]);
     notify({
       kind: 'info',
@@ -480,5 +485,62 @@ export function createRoomController(deps: RoomDeps) {
     });
   }
 
-  return { check, calibrate, dismiss, toggleAb, deleteProfile };
+  /**
+   * Botão visível "Melhorar meu som" (Julio, 2026-12-21): toque
+   * explícito do ouvinte abre o mesmo fluxo do cartão do Musinho.
+   * Perfil existente → opções (A/B, recalibrar, apagar). Sem
+   * microfone ou sem música tocando → explicação honesta, sem
+   * insistência automática. Ignora o silêncio de 7 dias porque
+   * quem chamou foi o ouvinte.
+   */
+  async function offer(): Promise<void> {
+    if (measuring || checking) return;
+    checking = true;
+    try {
+      const fp = await environmentFingerprint();
+      fingerprint = fp;
+      const profile = findProfile(fp);
+      if (profile) {
+        activeCorrection = profile.correcaoDb;
+        abOn = true;
+        deps.setAbOn(true);
+        deps.setCalibrated?.(true);
+        deps.applyCorrection(profile.correcaoDb);
+        notify({
+          kind: 'applied',
+          title: `Som calibrado para este ambiente: ${profile.nome}`,
+          body: 'A correção já está aplicada. Ponha à prova com/sem calibração, recalibre se o ambiente mudou, ou apague o perfil.',
+        });
+        return;
+      }
+      deps.setCalibrated?.(false);
+      if (!(await hasMicrophone())) {
+        notify({
+          kind: 'info',
+          title: 'Sem microfone neste aparelho',
+          body: 'A calibração mede o ambiente pelo microfone, e este aparelho não tem um disponível para o site. O preset atual continua valendo — em Ajustar som dá para trocar o preset.',
+        });
+        return;
+      }
+      if (!deps.isPlaying()) {
+        notify({
+          kind: 'info',
+          title: 'Dê play primeiro 🎵',
+          body: 'A medição usa a própria música como sinal de teste, sem parar nem baixar o som. Aperte o play e toque em "Melhorar meu som" de novo.',
+        });
+        return;
+      }
+      notify({
+        kind: 'new-environment',
+        title: 'Oi, licença? É o Musinho 🎙️',
+        body: 'Só vou fazer um trabalhinho pra melhorar seu som: meço o ambiente por ~8 segundinhos com o microfone, nada é gravado nem enviado, e a música não para. Já saio!',
+      });
+    } catch {
+      /* oferta é opcional: nunca atrapalha a música */
+    } finally {
+      checking = false;
+    }
+  }
+
+  return { check, calibrate, dismiss, toggleAb, deleteProfile, offer };
 }

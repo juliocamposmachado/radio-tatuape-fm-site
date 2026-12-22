@@ -22,7 +22,7 @@ interface MiniPlayerProps {
  * muda; a caixa nunca muda.
  */
 export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
-  const { status, volume, muted, toggle, toggleMute, setVolume, retry, openSetup } = usePlayer();
+  const { status, volume, muted, toggle, toggleMute, setVolume, retry, openSetup, roomCalibrated, openRoomCalibration } = usePlayer();
   const { metadata } = useRadioStatus();
   const isPlaying = status === 'playing';
   const isConnecting = status === 'connecting';
@@ -129,6 +129,37 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
             />
           </div>
         )}
+
+        {/* Melhorar meu som (Julio, 2026-12-21): convite visível à
+            Equalização Ativa, junto aos controles. Pílula de altura
+            fixa dentro da barra — o título encolhe via truncate, a
+            barra nunca muda de altura nem cobre conteúdo. O fluxo
+            inteiro vive no chunk lazy; aqui é só o stub. */}
+        <button
+          onClick={openRoomCalibration}
+          aria-label={roomCalibrated ? 'Som calibrado — abrir opções de calibração do ambiente' : 'Melhorar meu som — calibrar o som para este ambiente'}
+          title={roomCalibrated ? 'Som calibrado para este ambiente' : 'Melhorar meu som'}
+          data-testid="melhorar-meu-som"
+          className={`flex h-11 shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-3 font-condensed text-xs font-semibold uppercase tracking-wide transition-colors sm:text-sm ${
+            roomCalibrated
+              ? 'border-rock-gold/60 text-rock-gold hover:border-rock-gold'
+              : 'border-white/25 text-white/85 hover:border-rock-gold hover:text-rock-gold'
+          }`}
+        >
+          {roomCalibrated ? (
+            <>
+              <span aria-hidden="true">✓</span>
+              <span className="hidden min-[420px]:inline">Som calibrado</span>
+              <span className="min-[420px]:hidden">Calibrado</span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">🎚️</span>
+              <span className="hidden min-[420px]:inline">Melhorar meu som</span>
+              <span className="min-[420px]:hidden">Melhorar som</span>
+            </>
+          )}
+        </button>
 
         {/* Ajustar som: botão fixo 44×44 (mesma caixa do play).
             Abre a configuração de som em overlay — a barra não
