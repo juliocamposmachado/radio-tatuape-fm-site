@@ -242,7 +242,7 @@ export default function MusinhoChat() {
           aria-label="Conversar com o DJ Musinho"
           className="fixed right-3 z-40 flex flex-col items-center gap-1 bottom-[calc(148px+env(safe-area-inset-bottom,0px))] sm:right-4 sm:bottom-[calc(86px+env(safe-area-inset-bottom,0px))]"
         >
-          <span className="musinho-palco relative block h-12 w-12 overflow-hidden rounded-full bg-[#071018] sm:h-16 sm:w-16">
+          <span className="musinho-palco relative block h-14 w-14 overflow-hidden rounded-full bg-[#071018] sm:h-[72px] sm:w-[72px]">
             <span className="musinho-halo absolute inset-0" aria-hidden="true" />
             {(Object.keys(SPRITES) as Humor[]).map((pose) => (
               <img
@@ -250,7 +250,7 @@ export default function MusinhoChat() {
                 src={SPRITES[pose]}
                 alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
                 aria-hidden={pose !== humorAtual}
-                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-12px] left-1/2 h-[66px] w-auto max-w-none -translate-x-1/2 object-contain sm:bottom-[-17px] sm:h-[88px] ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[2px] left-1/2 h-[52px] w-auto max-w-none -translate-x-1/2 object-contain sm:bottom-[2px] sm:h-[68px] ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
                 loading="lazy"
                 draggable={false}
               />
@@ -284,7 +284,7 @@ export default function MusinhoChat() {
                   src={SPRITES[pose]}
                   alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
                   aria-hidden={pose !== humorAtual}
-                  className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[-8px] left-1/2 h-[76px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
+                  className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[2px] left-1/2 h-[64px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
                   draggable={false}
                 />
               ))}
