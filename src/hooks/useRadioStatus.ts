@@ -134,6 +134,13 @@ async function resolveAlbumArt(artist: string, title: string): Promise<string | 
   if (normalizeForMatch(artist).includes('juliette') || normalizeForMatch(title).includes('juliette')) {
     return JULIETTE_COVER;
   }
+  // 1) Capa da nossa casa: arte embutida no arquivo / miniatura do
+  // clipe exato, servida pela VM (Julio 2026-12-22). 2) iTunes.
+  try {
+    const casa = `${RADIO_STATUS_URL}/capa?a=${encodeURIComponent(artist)}&t=${encodeURIComponent(title)}`;
+    const r = await fetch(casa, { method: 'GET' });
+    if (r.ok) return casa;
+  } catch { /* segue pro iTunes */ }
 
   const attempts: Array<{ term: string; country: string | null }> = [];
   for (const country of ['BR', null] as Array<string | null>) {
