@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Rádio Tatuapé FM — TV</title>
+<style>
+  html{background:#0a0a0f;height:100%}
+  body{margin:0;background:#0a0a0f;color:#fff;font-family:Arial,sans-serif;text-align:center;min-height:100vh;height:100%}
+  .wrap{padding-top:6vh}
+  img.logo{width:260px;max-width:50vw}
+  h1{font-size:36px;margin:14px 0 4px;color:#ffd54a}
+  .sub{font-size:18px;color:#c9d4e3}
+  #track{font-size:22px;margin:20px auto 6px;color:#fff;max-width:52vw}
+  #status{font-size:17px;color:#8fa3bd;max-width:52vw;margin:0 auto}
+  #btn{display:inline-block;margin-top:22px;padding:16px 42px;font-size:24px;background:#e63946;color:#fff;border-radius:60px;cursor:pointer}
+  .hint{margin-top:16px;font-size:15px;color:#8fa3bd}
+  #bufwrap{width:460px;max-width:48vw;height:14px;background:#22304a;border-radius:8px;margin:16px auto 0;overflow:hidden}
+  #buffill{height:100%;width:0%;background:#ffd54a;border-radius:8px}
+  #buftxt{font-size:14px;color:#8fa3bd;margin-top:6px;max-width:52vw;margin-left:auto;margin-right:auto}
+  #bufclock{font-size:19px;color:#ffd54a;margin-top:8px;max-width:52vw;margin-left:auto;margin-right:auto}
+  #eta{font-size:23px;color:#ffd54a;margin-top:10px;min-height:30px}
+  #hour{display:inline-block;font-size:34px;-webkit-animation:flip 2s linear infinite;animation:flip 2s linear infinite}
+  @-webkit-keyframes flip{0%{-webkit-transform:rotate(0deg)}50%{-webkit-transform:rotate(180deg)}100%{-webkit-transform:rotate(360deg)}}
+  @keyframes flip{0%{transform:rotate(0deg)}50%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+  #state{font-size:13px;color:#5f738f;margin-top:4px}
+  #netinfo{font-size:14px;color:#5f738f;margin-top:14px}
+  #logbox{position:fixed;left:10px;bottom:10px;width:330px;max-width:30vw;background:rgba(0,0,0,0.72);border:1px solid #35507a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:11.5px;line-height:1.4;color:#bfe3ff;text-align:left;z-index:99}
+  #logbox b{color:#ffd54a}
+  #fixbox{position:fixed;right:10px;bottom:10px;width:330px;max-width:30vw;background:rgba(20,40,20,0.78);border:1px solid #3f7a4a;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:11.5px;line-height:1.4;color:#c9ffd0;text-align:left;z-index:99}
+  #fixbox b{color:#7dff8a}
+  #healthbox{position:fixed;left:10px;top:10px;width:300px;max-width:28vw;background:rgba(10,20,40,0.78);border:1px solid #4a6aa8;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:11.5px;line-height:1.45;color:#cfe6ff;text-align:left;z-index:99}
+  #healthbox b{color:#6ab0ff}
+  .dots:after{content:'';-webkit-animation:dots 1.2s steps(4) infinite;animation:dots 1.2s steps(4) infinite}
+  @-webkit-keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
+  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="logo-tv.jpg" width="260" height="260" alt="Rádio Tatuapé FM">
+  <h1>RÁDIO TATUAPÉ FM</h1>
+  <div class="sub">Rock 24 horas · criada por Julio Cesar Campos Machado</div>
+  <div id="track">Carregando programação…</div>
+  <div id="status">Preparando o som…</div>
+  <div id="bufwrap"><div id="buffill"></div></div>
+  <div id="buftxt">Estabilidade: medindo…</div>
+  <div id="bufclock">⏱ tempo de som: 0s · engasgadas: 0</div>
+  <div id="eta"></div>
+  <div id="state"></div>
+  <div id="btn">▶ OUVIR AGORA</div>
+  <div class="hint">Aperte OK no controle para tocar / pausar</div>
+  <div id="netinfo"></div>
+  <div id="healthbox"><b>SAÚDE DA ABA</b><div id="healthlines">iniciando…</div></div>
+  <div id="fixbox"><b>CORREÇÕES AUTOMÁTICAS</b><div id="fixlines"></div></div>
+  <div id="logbox"><b>LOG</b><div id="loglines"></div></div>
+</div>
+<audio id="player" src="https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3" preload="auto"></audio>
+<audio id="reserva" preload="none"></audio>
+<script>
+  var SRC_LOCAL='tatuape.mp3';
+  var SRC_DIRETO='https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/tatuape.mp3';
+  var fonteAtual='direto';
+  var playerSrc=SRC_DIRETO;
+  if(location.protocol==='http:'){ fonteAtual='local'; playerSrc=SRC_LOCAL; document.getElementById('player').src=SRC_LOCAL; }
+  var statusApi = (location.protocol==='http:') ? 'api/radio-status' : 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/radio-status';
+</script>
+<script>
+  var player=document.getElementById('player'), btn=document.getElementById('btn'), status=document.getElementById('status'), track=document.getElementById('track');
+  var loglines=document.getElementById('loglines'), logArr=[];
+  function tstamp(){ var d=new Date(); function z(n){return (n<10?'0':'')+n;} return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
+  function log(msg){
+    logArr.push(tstamp()+' '+msg);
+    if(logArr.length>12) logArr.shift();
+    loglines.innerHTML=logArr.join('<br>');
+  }
+  var fixlines=document.getElementById('fixlines'), fixArr=[];
+  function fix(msg){
+    fixArr.push(tstamp()+' '+msg);
+    if(fixArr.length>6) fixArr.shift();
+    fixlines.innerHTML=fixArr.join('<br>');
+    log('correcao: '+msg);
+  }
+  var reconexoes=0;
+  function corrigirTexto(t){
+    if(!t) return t;
+    try{ return decodeURIComponent(escape(t)); }catch(e){}
+    return t.replace(/Ã©/g,'é').replace(/Ã£/g,'ã').replace(/Ã§/g,'ç').replace(/Ã³/g,'ó').replace(/Ã­/g,'í').replace(/Ãº/g,'ú').replace(/Ã¡/g,'á').replace(/Ãª/g,'ê').replace(/Ã´/g,'ô').replace(/Ã /g,'à');
+  }
+  log('pagina carregada');
+  // saude da aba: batimento, travamentos, fps, memoria
+  var healthEl=document.getElementById('healthlines');
+  var hb=0, hbLast=Date.now(), freezes=0, lastFreeze=0, t0=Date.now();
+  setInterval(function(){
+    var now=Date.now();
+    var gap=now-hbLast; hbLast=now; hb++;
+    if(gap>2500){ freezes++; lastFreeze=gap; log('ABA TRAVOU por '+(gap/1000).toFixed(1)+'s'); }
+    var up=Math.floor((now-t0)/1000);
+    healthEl.innerHTML='❤ batimento '+hb+' · no ar ha '+up+'s · conexoes de audio '+reconexoes+'<br>travamentos '+freezes+(lastFreeze?' (ultimo '+(lastFreeze/1000).toFixed(1)+'s)':'')+'<br>visivel: '+(document.hidden?'nao':'sim')+' · audio: '+(player.paused?'pausado':'tocando')+' pronto '+player.readyState;
+  },1000);
+  log('fonte: '+playerSrc);
+  ['loadstart','loadedmetadata','loadeddata','canplay','canplaythrough','playing','waiting','stalled','suspend','pause','ended','error','abort','emptied'].forEach(function(ev){
+    player.addEventListener(ev,function(){
+      if(this!==player) return;
+      var extra='';
+      if(ev==='error' && player.error) extra=' codigo '+player.error.code;
+      log(ev+extra+' (pronto '+player.readyState+', rede '+player.networkState+')');
+    });
+  });
+  var lastBufLog=0, stalls=0, lastStallT=Date.now(), somSegundos=0;
+  player.addEventListener('progress',function(){
+    var now=Date.now();
+    if(now-lastBufLog>10000){ lastBufLog=now;
+      log('progresso: tempo '+player.currentTime.toFixed(1)+'s, pronto '+player.readyState+', rede '+player.networkState);
+    }
+  });
+  var playing=false;
+  var userStarted=false;
+  var etaEl=document.getElementById('eta'), stateEl=document.getElementById('state');
+  var startAt=0, playStartedAt=0;
+  function tryPlay(){
+    var p=player.play();
+    if(p && p.catch){ p.then(function(){ log('play() aceito'); }).catch(function(err){
+      var nome=(err&&err.name?err.name:'erro');
+      log('play() recusado: '+nome);
+      if(nome==='AbortError'){
+        if(Date.now()-conexaoNasceu<4000){ log('AbortError da troca de conexao: ignorando'); return; }
+        fix('AbortError -> play() de novo sem load()');
+        setTimeout(function(){ if(userStarted && player.paused) tryPlay(); },3000);
+      } else {
+        status.innerHTML='Toque bloqueado ('+nome+') — tentando de novo…';
+      }
+    }); }
+  }
+  function trocarFonte(){
+    reconexoes++;
+    if(location.protocol!=='http:'){
+      fix('reconectando na fonte direta (a que transmite)');
+      try{ player.load(); }catch(e){}
+      setTimeout(function(){ if(userStarted) tryPlay(); },900);
+      return;
+    }
+    if(fonteAtual==='local'){ fonteAtual='direto'; player.src=SRC_DIRETO; fix('trocando fonte: local -> direto (servidor da radio)'); }
+    else { fonteAtual='local'; player.src=SRC_LOCAL; fix('trocando fonte: direto -> local (notebook)'); }
+    try{ player.load(); }catch(e){}
+    setTimeout(function(){ if(userStarted) tryPlay(); },700);
+  }
+  function start(){
+    userStarted=true; startAt=Date.now(); playStartedAt=startAt; lastStallT=startAt;
+    player.muted=false; player.volume=1;
+    tryPlay();
+    playing=true; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Preparando o som<span class="dots"></span>';
+  }
+  function toggle(){
+    if(playing){ player.pause(); playing=false; userStarted=false; btn.innerHTML='▶ OUVIR AGORA'; status.innerHTML='Pausado'; }
+    else { start(); }
+  }
+  btn.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); toggle(); };
+  document.onclick=function(){ if(!playing) start(); };
+  document.onkeydown=function(e){ if(!playing) start(); else if(!userStarted){ userStarted=true; playStartedAt=Date.now(); lastStallT=playStartedAt; } if(typeof tentarTelaCheia==='function') tentarTelaCheia(); };
+  // religa SO se travar de verdade: tempo parado por 15s ou erro (nunca durante buffer normal)
+  var stallCount=0, ultimoSom=-1;
+  setInterval(function(){
+    if(!userStarted) return;
+    if(player.error){ fix('erro '+player.error.code+' -> reconectando'); trocarFonte(); stallCount=0; return; }
+    var tocando=!player.paused && player.readyState>=3;
+    if(tocando && somSegundos!==ultimoSom){ stallCount=0; ultimoSom=somSegundos; return; }
+    if(player.paused){ tryPlay(); }
+    stallCount++;
+    if(stallCount===3){ fix('buffer lento: aguardando sem interferir (a TV enche devagar)'); }
+    if(stallCount>=9){ fix('45s sem som -> recarregando a pagina (destrava a TV)'); location.reload(); return; }
+  },5000);
+  // contagem regressiva estimada + estado sempre visivel
+  setInterval(function(){
+    var now=Date.now();
+    if(!player.paused && player.readyState>=3) somSegundos++;
+    if(!userStarted){ etaEl.innerHTML=''; }
+    else if(!player.paused && player.readyState>=3){ etaEl.innerHTML='🔴 NO AR'; }
+    else {
+      var eta=Math.max(1, 8-Math.floor((now-startAt)/1000));
+      etaEl.innerHTML='<span id="hour">⏳</span> Entrando no ar em ~'+eta+'s';
+    }
+    updBuf();
+    stateEl.innerHTML='rede '+player.networkState+' · pronto '+player.readyState+' · '+(player.paused?'pausado':'tocando')+(player.error?' · erro '+player.error.code:'');
+    if(userStarted && (now%5000)<1000) log('tempo '+player.currentTime.toFixed(1)+'s · volume '+Math.round(player.volume*100)+'%'+(player.muted?' MUDO':''));
+  },1000);
+
+// ===== IA DE BUFFER (gerente) — bloco corrigido, substitui o bloco IA atual =====
+// Problema medido: a Tizen fecha a conexao de audio a cada ~60s (teto interno
+// ~768 KiB a 64 kbps) e o som corta. O gerente mantem uma segunda conexao
+// "reserva" aquecendo em silencio e troca para ela ANTES do corte.
+// Ele aprende o tempo de vida real das conexoes (so com mortes de verdade,
+// nunca com trocas programadas) e ajusta o momento da troca.
+//
+// Correcoes em relacao a primeira versao do bloco:
+// 1. Os ouvintes da reserva sao religados a cada troca (ligarReserva): na
+//    versao anterior eles ficavam presos ao elemento inicial e a IA so
+//    funcionava na primeira troca.
+// 2. Todos os manipuladores do player conferem `this===player`: o erro do
+//    elemento velho (src removido) nao pode mais recarregar o player novo.
+// 3. O aprendizado usa so vidas de conexoes que morreram de verdade
+//    (engasgo/morte), nao trocas programadas (que ensinariam o proprio
+//    horario da troca e fariam o gerente encolher o ciclo ate o piso).
+// 4. A idade da conexao conta desde o nascimento real dela (quando a
+//    reserva comecou a aquecer), nao desde a troca.
+// 5. Reserva que nao fica pronta em 12s e refeita uma vez; se a URL com
+//    ?r= falhar, tenta sem o parametro (protecao contra proxy/Icecast
+//    que nao aceite query string no mount).
+// 6. O estado da IA aparece na tela (bufclock): troca #, proxima em Xs,
+//    reserva pronta/aquecendo — feedback sempre visivel.
+var reserva=document.getElementById('reserva');
+var playerNasceu=0, reservaNasceu=0, reservaAqueceuEm=0;
+var vidasReais=[], trocaProgramada=45, reservaPronta=false, trocasIA=0;
+var falhasReserva=0, reservaSemCache=false;
+function urlReserva(){ return reservaSemCache?playerSrc:(playerSrc+(playerSrc.indexOf('?')>=0?'&':'?')+'r='+Date.now()); }
+function mediana(a){ if(!a.length) return 0; var o=a.slice().sort(function(x,y){return x-y;}); return o[Math.floor(o.length/2)]; }
+function aprenderVida(vida){
+  if(vida<15) return;
+  vidasReais.push(vida); if(vidasReais.length>8) vidasReais.shift();
+  trocaProgramada=Math.max(35,Math.min(55,Math.round(mediana(vidasReais)*0.8)));
+}
+function desligar(el){ el.onplaying=null; el.onerror=null; el.onprogress=null; el.ontimeupdate=null; el.onwaiting=null; el.oncanplay=null; el.onstalled=null; }
+function ligarReserva(el){
+  el.onplaying=function(){ if(this!==reserva) return; reservaPronta=true; log('IA buffer: reserva pronta'); if(userStarted && (player.paused || player.readyState<3)) trocarParaReserva('reserva assumiu (player sem som)', true); };
+  el.onerror=function(){ if(this!==reserva) return; reservaPronta=false; falhasReserva++;
+    if(!reservaSemCache){ reservaSemCache=true; log('IA buffer: reserva com ?r= falhou, tentando sem parametro'); }
+    log('IA buffer: reserva falhou (#'+falhasReserva+')'); };
+  el.onwaiting=function(){ if(this!==reserva) return; reservaPronta=false; };
+}
+function aquecerReserva(){
+  try{
+    desligar(reserva); ligarReserva(reserva);
+    reserva.muted=true; reserva.volume=0;
+    reservaNasceu=Date.now(); reservaAqueceuEm=reservaNasceu; reservaPronta=false;
+    reserva.src=urlReserva();
+    var p=reserva.play(); if(p&&p.catch) p.catch(function(){});
+    log('IA buffer: reserva aquecendo');
+  }catch(e){}
+}
+function trocarParaReserva(motivo, morteReal){
+  if(!reservaPronta || reserva.paused) return false;
+  if(morteReal && playerNasceu) aprenderVida(Math.floor((Date.now()-playerNasceu)/1000));
+  trocasIA++;
+  reserva.muted=false; reserva.volume=1;
+  var velho=player;
+  desligar(velho);            // o velho nao pode mais disparar onErro/onWaiting
+  player=reserva; reserva=velho;
+  playerNasceu=reservaNasceu; // a conexao nasceu no aquecimento, nao agora
+  try{ reserva.pause(); reserva.removeAttribute('src'); reserva.load(); }catch(e){}
+  reservaPronta=false; falhasReserva=0; lastStallT=Date.now();
+  fix('IA buffer: troquei para a conexao reserva ('+motivo+') — troca #'+trocasIA+', proxima em ~'+trocaProgramada+'s');
+  ligarEventos(player);
+  return true;
+}
+setInterval(function(){
+  if(!userStarted || !playerNasceu) return;
+  if(reservaPronta && (player.paused || player.readyState<3)){ trocarParaReserva('reserva assumiu (player sem som)', true); return; }
+  if(player.paused) return;
+  var idade=Math.floor((Date.now()-playerNasceu)/1000);
+  if(idade>=trocaProgramada-20 && !reservaPronta){
+    if(reserva.paused) aquecerReserva();
+    else if(Date.now()-reservaAqueceuEm>12000 && falhasReserva<2){ log('IA buffer: reserva nao ficou pronta, refazendo'); aquecerReserva(); }
+  }
+  if(idade>=trocaProgramada){
+    if(!trocarParaReserva('programada, antes do corte da TV', false)){
+      if(idade>=trocaProgramada+20){ fix('IA buffer: reserva indisponivel, reconectando'); trocarFonte(); playerNasceu=Date.now(); }
+    }
+  }
+},1000);
+function ligarEventos(el){ el.onplaying=onPlaying; el.onerror=onErro; el.onprogress=updBuf; el.ontimeupdate=updBuf; el.onwaiting=onWaiting; el.oncanplay=onCanplay; el.onstalled=onStalled; }
+function onPlaying(){ if(this!==player) return; userStarted=true; playing=true; playStartedAt=Date.now(); if(!playerNasceu) playerNasceu=playStartedAt; if(typeof tentarTelaCheia==='function') setTimeout(tentarTelaCheia,6000); btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; fix('CONECTOU pela fonte '+fonteAtual+' — som no ar'); updBuf(); setTimeout(netInfo,3000); };
+function onErro(){ if(this!==player) return; var c=player.error?player.error.code:'?'; status.innerHTML='Erro de áudio (código '+c+') — tentando de novo…'; if(!trocarParaReserva('erro', true)){ setTimeout(function(){ player.load(); playerNasceu=Date.now(); if(playing) player.play(); },3000); } };
+var buffill=document.getElementById('buffill'), buftxt=document.getElementById('buftxt');
+function updBuf(){
+  // A TV (Tizen) nao reporta o buffer interno (vem sempre 0): medimos o que ela emite:
+  // tempo tocando sem engasgar, numero de engasgadas e tempo de som.
+  var now=Date.now();
+  var semParar=(!player.paused && player.readyState>=3)?Math.floor((now-Math.max(lastStallT,playStartedAt))/1000):0;
+  var pct=Math.min(100, Math.round(semParar/30*100));
+  buffill.style.width=pct+'%';
+  buftxt.innerHTML='Estabilidade: '+pct+'% — tocando ha '+semParar+'s sem engasgar';
+  var prox=playerNasceu?Math.max(0,trocaProgramada-Math.floor((now-playerNasceu)/1000)):trocaProgramada;
+  document.getElementById('bufclock').innerHTML='⏱ tempo de som: '+somSegundos+'s · engasgadas: '+stalls+' · 🤖 IA: troca #'+trocasIA+' · proxima em '+prox+'s · reserva '+(reservaPronta?'pronta':'aquecendo');
+  if(!player.paused && player.readyState>=3) status.innerHTML='Tocando ao vivo';
+  else if(playing) status.innerHTML='Preparando o som<span class="dots"></span>';
+}
+function onWaiting(){ if(this!==player) return; stalls++; lastStallT=Date.now(); log('waiting/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); if(!trocarParaReserva('engasgou', true)) updBuf(); };
+function onCanplay(){ if(this!==player) return; updBuf(); if(!playing) status.innerHTML='Áudio pronto — aperte OK'; };
+function onStalled(){ if(this!==player) return; stalls++; lastStallT=Date.now(); log('stalled/engasgou #'+stalls+' (pronto '+player.readyState+', rede '+player.networkState+')'); if(!trocarParaReserva('travou', true)){ status.innerHTML='Carregando áudio…'; updBuf(); } };
+  setInterval(function(){ if(!playing) status.innerHTML='Estado: rede '+player.networkState+' · pronto '+player.readyState+(player.error?' · erro '+player.error.code:''); },4000);
+  var telaCheiaTentada=false, telaCheiaBloqueada=false, telaCheiaEm=0;
+  function tentarTelaCheia(){
+    if(telaCheiaTentada||telaCheiaBloqueada) return;
+    telaCheiaTentada=true; telaCheiaEm=Date.now();
+    try{
+      var el=document.documentElement;
+      var r=el.requestFullscreen?el.requestFullscreen():(el.webkitRequestFullscreen?el.webkitRequestFullscreen():null);
+      if(r&&r.catch) r.catch(function(){ telaCheiaBloqueada=true; log('tela cheia recusada pela TV'); });
+      fix('tela cheia pedida (sem barra do navegador)');
+    }catch(e){ telaCheiaBloqueada=true; }
+  }
+  player.addEventListener('suspend',function(){
+    if(telaCheiaTentada && Date.now()-telaCheiaEm<5000 && !document.fullscreenElement===false){}
+    if(telaCheiaTentada && Date.now()-telaCheiaEm<5000){
+      telaCheiaBloqueada=true;
+      try{ if(document.exitFullscreen) document.exitFullscreen(); else if(document.webkitExitFullscreen) document.webkitExitFullscreen(); }catch(e){}
+      fix('a TV suspendeu o audio na tela cheia: sai e nao tento de novo');
+    }
+  });
+  ligarEventos(player);
+  // tenta tocar sozinho; se o navegador bloquear, o OK do controle resolve
+  setTimeout(function(){ var p=player.play(); if(p&&p.then){ p.then(function(){ playing=true; userStarted=true; playStartedAt=Date.now(); lastStallT=playStartedAt; btn.innerHTML='⏸ PAUSAR'; status.innerHTML='Tocando ao vivo'; updBuf(); }).catch(function(){}); } },800);
+  function upd(){
+    var x=new XMLHttpRequest();
+    x.open('GET',statusApi,true);
+    x.onreadystatechange=function(){ if(x.readyState==4&&x.status==200){ try{ var d=JSON.parse(x.responseText); if(d&&d.currentSong) track.innerHTML='♪ '+corrigirTexto(d.currentSong); }catch(e){} } };
+    x.send();
+  }
+  setTimeout(upd,2000); setInterval(upd,20000);
+  // info de rede (versao TV): so dados do navegador, 1x, depois que o som entra.
+  // Sem download de teste: nada compete com o audio (guia de performance da Tizen).
+  var netEl=document.getElementById('netinfo');
+  var netFeito=false;
+  function netInfo(){
+    if(netFeito) return; netFeito=true;
+    var parts=[];
+    try{
+      var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+      if(c){
+        if(c.effectiveType) parts.push('tipo '+c.effectiveType);
+        if(c.downlink) parts.push('link ~'+c.downlink+' Mbps');
+        if(c.rtt) parts.push('ping '+c.rtt+' ms');
+      }
+    }catch(e){}
+    if(location.protocol==='http:'){
+      var x=new XMLHttpRequest();
+      x.open('GET','api/netinfo',true);
+      x.onreadystatechange=function(){
+        if(x.readyState==4&&x.status==200){
+          try{ var d=JSON.parse(x.responseText);
+            if(d.ssid) parts.unshift('Wi-Fi: '+d.ssid);
+            if(d.ip) parts.push('IP '+d.ip);
+          }catch(e){}
+        }
+        if(x.readyState==4) netEl.innerHTML='🌐 '+(parts.length?parts.join(' · '):'rede local');
+      };
+      x.send();
+    } else {
+      netEl.innerHTML='🌐 '+(parts.length?parts.join(' · '):'rede: TV conectada');
+    }
+  }
+</script>
+<div style="position:fixed;top:18px;right:18px;z-index:60"><a href="tv-instalar.html" style="display:inline-block;background:linear-gradient(135deg,#7b2ff7,#f107a3);color:#fff;font-size:20px;font-weight:700;padding:12px 26px;border-radius:999px;text-decoration:none;box-shadow:0 6px 24px rgba(241,7,163,.45);border:2px solid rgba(255,255,255,.35)">📺 Instalar o app nesta TV</a></div>
+</body>
+</html>
