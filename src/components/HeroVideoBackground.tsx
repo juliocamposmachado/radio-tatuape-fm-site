@@ -975,7 +975,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
               src={albumArt}
               alt=""
               className="absolute inset-0 h-full w-full scale-110 object-cover"
-              style={{ filter: 'blur(24px) brightness(0.32) saturate(1.1)' }}
+              style={{ filter: 'blur(24px) brightness(0.2) saturate(1.1)' }}
             />
           </div>
         )}
@@ -990,7 +990,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
             style={{
               opacity: isPlaying ? 1 : 0,
               transition: 'opacity 900ms ease',
-              filter: 'blur(28px) brightness(0.3) saturate(1.1)',
+              filter: 'blur(28px) brightness(0.18) saturate(1.1)',
             }}
           />
         )}

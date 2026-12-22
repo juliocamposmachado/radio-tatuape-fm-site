@@ -101,9 +101,10 @@ async function fetchLyrics(artist: string, title: string): Promise<{ lyrics: str
   const headers: Record<string, string> = {};
   if (SUPABASE_ANON_KEY) headers['apikey'] = SUPABASE_ANON_KEY;
 
-  const promise = fetch(
-    `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lyrics?${params}`,
-    { headers },
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const promise = (supabaseUrl
+    ? fetch(`${supabaseUrl}/functions/v1/lyrics?${params}`, { headers })
+    : Promise.reject(new Error('sem VITE_SUPABASE_URL no build'))
   )
     .then(async (r): Promise<{ lyrics: string; synced: boolean } | null> => {
       const data: LyricsResponse = await r.json().catch(() => ({ artist: '', title: '', lyrics: '', synced: false, source: '', error: 'parse error', errorType: 'PARSER_ERROR' }));
@@ -119,8 +120,43 @@ async function fetchLyrics(artist: string, title: string): Promise<{ lyrics: str
       console.log('[LYRICS] Letra não disponível');
       return null;
     })
-    .catch((err) => {
-      console.error('[LYRICS] Erro de rede:', err);
+    .catch(() => null)
+    .then(async (result) => {
+      if (result) return result;
+      // Fallback direto nas fontes já creditadas (lrclib sincronizado,
+      // lyrics.ovh texto) com artista/faixa normalizados — a função
+      // Supabase pode estar fora do build e a letra sumia pra tudo.
+      const clean = (s: string) => s.replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+      const a = clean(artist);
+      const t = clean(title);
+      try {
+        const r = await fetch(
+          `https://lrclib.net/api/get?artist_name=${encodeURIComponent(a)}&track_name=${encodeURIComponent(t)}`,
+        );
+        if (r.ok) {
+          const d = await r.json();
+          const text = (d.syncedLyrics || d.plainLyrics || '').trim();
+          if (text) {
+            const out = { lyrics: text, synced: Boolean(d.syncedLyrics) };
+            lyricsCache.set(cacheKey, out);
+            return out;
+          }
+        }
+      } catch { /* segue pro próximo */ }
+      try {
+        const r = await fetch(
+          `https://api.lyrics.ovh/v1/${encodeURIComponent(a)}/${encodeURIComponent(t)}`,
+        );
+        if (r.ok) {
+          const d = await r.json();
+          const text = (d.lyrics || '').trim();
+          if (text) {
+            const out = { lyrics: text, synced: false };
+            lyricsCache.set(cacheKey, out);
+            return out;
+          }
+        }
+      } catch { /* sem letra */ }
       return null;
     });
 
@@ -378,7 +414,7 @@ export default function LyricsPlayer() {
 
         {/* ── Loading state ── */}
         {status === 'loading' && (
-          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-center justify-center gap-2 py-6">
             <Loader2 className="h-8 w-8 animate-spin text-rock-red" />
             <span className="font-condensed text-sm uppercase tracking-wider text-white/50">
               Carregando letra...
@@ -388,7 +424,7 @@ export default function LyricsPlayer() {
 
         {/* ── Not found ── */}
         {status === 'notfound' && (
-          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-center justify-center gap-2 py-6">
             <Mic className="h-8 w-8 text-white/20" />
             <span className="font-condensed text-sm text-white/40">
               Letra não disponível para esta música.
@@ -398,7 +434,7 @@ export default function LyricsPlayer() {
 
         {/* ── Idle ── */}
         {status === 'idle' && (
-          <div className="flex h-[380px] w-full sm:h-[420px] flex-col items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-center justify-center gap-2 py-6">
             <Mic className="h-8 w-8 text-white/20" />
             <span className="font-condensed text-sm text-white/40">
               {online ? 'Aguardando música...' : statusKnown ? 'Rádio offline' : 'Conectando…'}
@@ -410,7 +446,7 @@ export default function LyricsPlayer() {
         {status === 'ready' && lyricLines.length > 0 && (
           <div
             ref={scrollContainerRef}
-            className="relative h-[380px] w-full sm:h-[420px] overflow-y-auto scroll-smooth rounded-2xl border border-white/5 bg-rock-black/40 px-4 py-6 sm:px-8"
+            className="relative max-h-[380px] w-full sm:max-h-[420px] overflow-y-auto scroll-smooth rounded-2xl border border-white/5 bg-rock-black/40 px-4 py-6 sm:px-8"
             style={{ scrollBehavior: 'smooth' }}
           >
             {/* Gradient fade top/bottom */}
