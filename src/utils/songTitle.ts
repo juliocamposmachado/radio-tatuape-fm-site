@@ -43,6 +43,9 @@ function decodeHtmlEntities(input: string): string {
 
 function removeTechnicalJunk(input: string): string {
   let out = input;
+  // Sufixo [videoId] do download (Julio, 2026-12-22: "nomes sujos"):
+  // o ID entre colchetes no fim do título não aparece na tela.
+  out = out.replace(/\s*\[[A-Za-z0-9_-]{11}\]\s*$/, '');
   out = out.replace(/\.(mp3|wav|flac|aac|ogg|m4a)$/i, '');
   out = out.replace(/\s*\([^)]*#{2,}[^)]*\)\s*/g, ' ');
   out = out.replace(/\s*\([^)]*-{3,}[^)]*\)\s*/g, ' ');
