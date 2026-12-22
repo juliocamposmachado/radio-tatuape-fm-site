@@ -37,6 +37,31 @@ const RoomCalibrationCard = React.lazy(() => import('@/components/RoomCalibratio
 // Painel de emissão: chunk só carrega quando o ouvinte abre o painel
 // (Julio: não pesar a aba; desenho só com painel aberto + aba visível).
 const EmissionPanel = React.lazy(() => import('@/components/EmissionPanel'));
+// Roadmap / Nossa história (pedido do Julio, 2026-12-22): chunk sob
+// demanda total — só carrega quando o ouvinte toca no botão discreto
+// no canto da barra do player. Zero peso para quem não abre.
+const Roadmap = React.lazy(() => import('@/components/Roadmap'));
+
+function RoadmapGate() {
+  const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    const abrir = () => {
+      setAberto(true);
+      // Espera o chunk montar e rola até a seção.
+      window.setTimeout(() => {
+        document.querySelector('#roadmap')?.scrollIntoView({ behavior: 'smooth' });
+      }, 350);
+    };
+    window.addEventListener('roadmap:abrir', abrir);
+    return () => window.removeEventListener('roadmap:abrir', abrir);
+  }, []);
+  if (!aberto) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <Roadmap />
+    </React.Suspense>
+  );
+}
 
 function EmissionPanelGate() {
   const { emissionOpen } = usePlayer();
@@ -180,6 +205,7 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
         <Location />
         <SocialLinks />
         <MuseInvite />
+        <RoadmapGate />
       </main>
 
       <Footer />

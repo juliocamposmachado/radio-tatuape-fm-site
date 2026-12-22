@@ -1,4 +1,4 @@
-import { Play, Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, RotateCw, SlidersHorizontal, Milestone } from 'lucide-react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useRadioStatus, parseSong } from '@/hooks/useRadioStatus';
 import { useViewportTier, useMinWidth } from '@/hooks/useViewportTier';
@@ -194,6 +194,21 @@ export default function MiniPlayer({ onExpand }: MiniPlayerProps) {
           ) : (
             <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
           )}
+        </button>
+
+        {/* Roadmap / Nossa história (pedido do Julio, 2026-12-22):
+            botão discreto no canto da barra, fora da primeira página.
+            Só dispara o evento; a seção vive em chunk lazy e só
+            carrega quando o ouvinte abre. Caixa fixa 44×44, a barra
+            nunca muda de altura nem cobre conteúdo. */}
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent('roadmap:abrir'))}
+          aria-label="Roadmap — nossa história, linha do tempo da rádio"
+          title="Roadmap — nossa história"
+          data-testid="roadmap-mini"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 text-white/70 transition-colors hover:border-rock-gold hover:text-rock-gold"
+        >
+          <Milestone className="h-5 w-5" />
         </button>
       </div>
     </div>
