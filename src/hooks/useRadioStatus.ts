@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RADIO_STATUS_URL } from '@/data/site';
 import { normalizeSongTitle, parseSong, identifyTrack } from '@/utils/songTitle';
 import type { TrackInfo } from '@/utils/songTitle';
@@ -149,14 +149,14 @@ async function resolveAlbumArt(artist: string, title: string): Promise<string | 
       if (!r.artworkUrl100) continue;
       const sa = matchScore(artist, r.artistName || '');
       const st = matchScore(cleaned || title, cleanTitleForSearch(r.trackName || '') || (r.trackName || ''));
-      if (sa >= 1 && st >= 1) {
+      if (sa >= 2 && st >= 2) {
         const score = sa + st;
         if (!best || score > best.score) {
           best = { score, url: r.artworkUrl100.replace('100x100', '300x300') };
         }
       }
     }
-    if (best && best.score >= 5) break;
+    if (best && best.score >= 6) break;
   }
   return best ? best.url : null;
 }
@@ -184,154 +184,113 @@ export function fetchAlbumArt(artist: string, title: string): Promise<string | n
   return ART_FETCHING[key];
 }
 
-export function useRadioStatus() {
-  const [metadata, setMetadata] = useState<RadioMetadata>(EMPTY);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [nowPlaying, setNowPlaying] = useState<NowPlayingSnapshot>({
-    trackId: '',
-    artist: '',
-    title: '',
-    cover: null,
-    coverSource: 'none',
-    confidence: 0,
-    rawSong: '',
-    updatedAt: 0,
-  });
-  const prevSongRef = useRef('');
-  const localHistoryRef = useRef<string[]>([]);
-  const trackVersionRef = useRef(0);
+// ─── Estado compartilhado (2026-12-22) ────────────────────────────────
+// Antes cada componente chamava useRadioStatus() com polling e estado
+// próprios: título trocava num componente e a capa chegava segundos
+// depois em outro — capa da música anterior na música nova (vídeo do
+// Julio no Philips, Roxette com capa do Lulu Santos). Agora há UM
+// polling e UM snapshot pra página inteira: capa e título nascem juntos
+// e a capa antiga some no instante da troca.
 
-  const fetchStatus = useCallback(async () => {
-    try {
-      const resp = await fetch(RADIO_STATUS_URL);
-      if (!resp.ok) throw new Error('fetch failed');
-      const data: RadioMetadata = await resp.json();
-      // Guards against known radio-status defects (2026-12-14): the edge
-      // function read the unique-listeners field as bitrate (the "1kbps"
-      // card) and could pass a SHOUTcast HTML error page as nextSong.
-      // The stream is 128 kbps; under 16 kbps is that defect, not a rate.
-      // (The edge function source is fixed in the same release; these
-      // guards keep the card correct even before that deploy lands.)
-      if (!data.bitrate || data.bitrate < 16) data.bitrate = 64;
-      if (data.nextSong && /<\/?[a-z][^>]*>/i.test(data.nextSong)) data.nextSong = '';
-      data.currentSong = normalizeSongTitle(data.currentSong);
-      data.nextSong = normalizeSongTitle(data.nextSong);
-      data.history = (data.history || []).map(normalizeSongTitle).filter(Boolean);
+interface SharedState {
+  metadata: RadioMetadata;
+  loading: boolean;
+  error: boolean;
+  nowPlaying: NowPlayingSnapshot;
+}
 
-      // Build a local history from song changes
-      if (data.online && data.currentSong && data.currentSong !== prevSongRef.current) {
-        prevSongRef.current = data.currentSong;
-        localHistoryRef.current = [
-          data.currentSong,
-          ...localHistoryRef.current.filter((s) => s !== data.currentSong),
-        ].slice(0, 20);
-      }
+const EMPTY_NOW: NowPlayingSnapshot = {
+  trackId: '', artist: '', title: '', cover: null,
+  coverSource: 'none', confidence: 0, rawSong: '', updatedAt: 0,
+};
 
-      // Merge: prefer local history, fill with backend history
-      const localSet = new Set(localHistoryRef.current);
-      const merged = [
-        ...localHistoryRef.current,
-        ...data.history.filter((s) => !localSet.has(s)),
-      ].slice(0, 20);
+let shared: SharedState = { metadata: EMPTY, loading: true, error: false, nowPlaying: EMPTY_NOW };
+const listeners = new Set<() => void>();
+let pollStarted = false;
+let prevSong = '';
+let localHistory: string[] = [];
+let trackVersion = 0;
 
-      data.history = merged.length > 0 ? merged : data.history;
-      setMetadata(data);
-      setError(false);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
+function emit(patch: Partial<SharedState>) {
+  shared = { ...shared, ...patch };
+  listeners.forEach((l) => l());
+}
+
+async function pollOnce() {
+  try {
+    const resp = await fetch(RADIO_STATUS_URL);
+    if (!resp.ok) throw new Error('fetch failed');
+    const data: RadioMetadata = await resp.json();
+    if (!data.bitrate || data.bitrate < 16) data.bitrate = 64;
+    if (data.nextSong && /<\/?[a-z][^>]*>/i.test(data.nextSong)) data.nextSong = '';
+    data.currentSong = normalizeSongTitle(data.currentSong);
+    data.nextSong = normalizeSongTitle(data.nextSong);
+    data.history = (data.history || []).map(normalizeSongTitle).filter(Boolean);
+    if (data.online && data.currentSong && data.currentSong !== prevSong) {
+      prevSong = data.currentSong;
+      localHistory = [data.currentSong, ...localHistory.filter((x) => x !== data.currentSong)].slice(0, 20);
     }
-  }, []);
+    const localSet = new Set(localHistory);
+    const merged = [...localHistory, ...data.history.filter((x) => !localSet.has(x))].slice(0, 20);
+    data.history = merged.length > 0 ? merged : data.history;
 
-  // Poll every 5 seconds
-  useEffect(() => {
-    fetchStatus();
-    const id = setInterval(fetchStatus, POLL_INTERVAL);
-    return () => clearInterval(id);
-  }, [fetchStatus]);
-
-  // ─── Atomic now-playing update with race condition guard ───────────
-  // When the song changes, we assign a new version ID. The art fetch
-  // carries that version ID — if a stale fetch returns after the song
-  // has changed again, we discard it. This prevents "cover B + title A".
-  useEffect(() => {
-    const rawSong = metadata.currentSong;
-    if (!rawSong || !metadata.online) {
-      // Don't clear on every poll — only when actually going offline
-      if (!metadata.online && nowPlaying.trackId) {
-        setNowPlaying({
-          trackId: '',
-          artist: '',
-          title: '',
-          cover: null,
-          coverSource: 'none',
-          confidence: 0,
-          rawSong: '',
-          updatedAt: Date.now(),
+    // Troca de faixa: snapshot novo SEM capa no mesmo instante —
+    // nunca capa da anterior durante a nova.
+    let nowPlaying = shared.nowPlaying;
+    if (!data.online) {
+      if (nowPlaying.trackId) nowPlaying = { ...EMPTY_NOW, updatedAt: Date.now() };
+    } else if (data.currentSong && data.currentSong !== nowPlaying.rawSong) {
+      const version = ++trackVersion;
+      const track = identifyTrack(data.currentSong);
+      const artist = track.artist || '';
+      const title = track.title || '';
+      nowPlaying = {
+        trackId: `v${version}`, artist, title, cover: null,
+        coverSource: 'none', confidence: artist && title ? 50 : 20,
+        rawSong: data.currentSong, updatedAt: Date.now(),
+      };
+      if (artist && title) {
+        fetchAlbumArt(artist, title).then((url) => {
+          if (version !== trackVersion) return; // faixa já trocou: descarta
+          if (shared.nowPlaying.trackId !== `v${version}`) return;
+          emit({
+            nowPlaying: {
+              ...shared.nowPlaying,
+              cover: url || null,
+              coverSource: url ? 'itunes' : 'fallback',
+              confidence: url ? 70 : 40,
+              updatedAt: Date.now(),
+            },
+          });
         });
       }
-      return;
     }
+    emit({ metadata: data, loading: false, error: false, nowPlaying });
+  } catch {
+    emit({ error: true, loading: false });
+  }
+}
 
-    // Only update when the song actually changes
-    if (rawSong === nowPlaying.rawSong) return;
+function ensurePolling() {
+  if (pollStarted) return;
+  pollStarted = true;
+  pollOnce();
+  setInterval(pollOnce, POLL_INTERVAL);
+}
 
-    // Assign a new version ID for this track detection cycle
-    const version = ++trackVersionRef.current;
-    const track = identifyTrack(rawSong);
-    const artist = track.artist || '';
-    const title = track.title || '';
-
-    // Immediately update artist + title (no cover yet)
-    setNowPlaying({
-      trackId: `v${version}`,
-      artist,
-      title,
-      cover: null,
-      coverSource: 'none',
-      confidence: artist && title ? 50 : 20,
-      rawSong,
-      updatedAt: Date.now(),
-    });
-
-    if (!artist || !title) return;
-
-    // Fetch cover — this is async and may complete after the next song change
-    let cancelled = false;
-    fetchAlbumArt(artist, title).then((url) => {
-      // Race condition guard: only apply if we're still on the same version
-      if (cancelled) return;
-      if (version !== trackVersionRef.current) {
-        console.log('[NOWPLAYING] Stale art fetch discarded for:', artist, '-', title);
-        return;
-      }
-
-      setNowPlaying((prev) => {
-        // Double-check: only update if still the same track
-        if (prev.trackId !== `v${version}`) return prev;
-
-        return {
-          ...prev,
-          cover: url || null,
-          coverSource: url ? 'itunes' : 'fallback',
-          confidence: url ? 70 : 40,
-          updatedAt: Date.now(),
-        };
-      });
-
-      console.log('[NOWPLAYING] Cover resolved:', url ? 'OK' : 'none', '|', artist, '-', title);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metadata.currentSong, metadata.online]);
-
-  // Backwards-compatible albumArt for components that still use it
-  const albumArt = nowPlaying.cover;
-
-  return { metadata, loading, error, albumArt, nowPlaying };
+export function useRadioStatus() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    ensurePolling();
+    const l = () => force((n) => n + 1);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+  return {
+    metadata: shared.metadata,
+    loading: shared.loading,
+    error: shared.error,
+    albumArt: shared.nowPlaying.cover,
+    nowPlaying: shared.nowPlaying,
+  };
 }
