@@ -17,6 +17,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import MusinhoAurora from '@/components/MusinhoAurora';
 
 type RailItem = {
   label: string;
@@ -139,12 +140,9 @@ export default function SideRail({ heroRecolhido, onToggleHero }: SideRailProps)
         aria-label="Falar com o DJ Musinho"
         className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:bg-emerald-600/20"
       >
-        <img
-          src={`${import.meta.env.BASE_URL}musinho-avatar-v3.webp`}
-          alt=""
-          className="h-7 w-7 rounded-full object-cover ring-2 ring-emerald-500/70"
-          loading="lazy"
-        />
+        <span className="relative block h-7 w-7 overflow-hidden rounded-full bg-[#071018] ring-2 ring-emerald-500/70">
+          <MusinhoAurora tamanho={28} className="absolute inset-0 h-full w-full" />
+        </span>
         <span className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
         <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
           Falar com o DJ Musinho

@@ -1,25 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import MusinhoAurora, { type EstadoAurora } from '@/components/MusinhoAurora';
 
 /**
  * Chat do DJ Musinho estilo WhatsApp (pedido do Julio, 2026-12-19).
  * Conversa real com a IA local da VM via /api/musinho. As interações alimentam
  * a memória/persona do Musinho (consolidação noturna na VM).
  * Botão flutuante acima da barra do player (nunca a cobre); painel não
- * interrompe o áudio. Avatar animado com sprites adultos + status vivo da VM.
+ * interrompe o áudio. Avatar = aurora/nuvem de eletricidade (Julio,
+ * 2026-12-23, substituiu o robozinho) + status vivo da VM.
  */
 
 const API = 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho';
-const BASE = import.meta.env.BASE_URL;
 
 type Humor = 'neutro' | 'animado' | 'timido' | 'pensando' | 'falando';
-
-const SPRITES: Record<Humor, string> = {
-  neutro: `${BASE}musinho-sprites-v3/neutro.webp`,
-  animado: `${BASE}musinho-sprites-v3/animado.webp`,
-  timido: `${BASE}musinho-sprites-v3/timido.webp`,
-  pensando: `${BASE}musinho-sprites-v3/pensando.webp`,
-  falando: `${BASE}musinho-sprites-v3/falando.webp`,
-};
 
 const HUMOR_INFO: Record<Humor, { cor: string; brilho: string; rotulo: string }> = {
   neutro: { cor: '#38bdf8', brilho: 'rgba(56,189,248,.48)', rotulo: 'tranquilo' },
@@ -96,19 +89,20 @@ export default function MusinhoChat() {
 
   const humorAtual: Humor = digitando ? 'pensando' : humor;
   const humorInfo = HUMOR_INFO[humorAtual];
+  // Estado real da aurora: pensando enquanto a VM processa, falando
+  // quando a resposta chega, ouvindo enquanto o ouvinte digita e
+  // respiração viva discreta no resto do tempo.
+  const estadoAurora: EstadoAurora = digitando
+    ? 'pensando'
+    : humor === 'falando'
+      ? 'falando'
+      : aberto && texto.trim()
+        ? 'ouvindo'
+        : 'vivo';
 
   const voltarHumor = useCallback((destino: Humor, espera = 4200) => {
     window.clearTimeout(humorTimer.current);
     humorTimer.current = window.setTimeout(() => setHumor(destino), espera);
-  }, []);
-
-  // Pré-carrega as cinco poses para a troca ser um crossfade, nunca um piscar.
-  useEffect(() => {
-    Object.values(SPRITES).forEach((src) => {
-      const img = new Image();
-      img.src = src;
-    });
-    return () => window.clearTimeout(humorTimer.current);
   }, []);
 
   // status vivo da VM (a cada 20s, pausa com a aba oculta)
@@ -202,7 +196,6 @@ export default function MusinhoChat() {
       <style>{`
         @keyframes musinho-ponto { 0%,60%,100% { transform: translateY(0); opacity:.4; } 30% { transform: translateY(-4px); opacity:1; } }
         @keyframes musinho-energia { 0%,100% { opacity:.55; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
-        @keyframes musinho-flutua { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2px); } }
         .musinho-ponto { animation: musinho-ponto 1.2s ease-in-out infinite; }
         .musinho-palco {
           --musinho-cor:${humorInfo.cor};
@@ -219,19 +212,9 @@ export default function MusinhoChat() {
           animation:musinho-energia 2.4s ease-in-out infinite;
           transition:background .5s ease;
         }
-        .musinho-sprite {
-          filter:drop-shadow(0 0 7px var(--musinho-brilho));
-          transition:opacity .45s ease, transform .45s ease, filter .5s ease;
-          will-change:opacity, transform;
-        }
-        .musinho-pose-animado { transform:translateX(-50%) translateY(-2px) scale(1.035); }
-        .musinho-pose-timido { transform:translateX(-50%) rotate(-2deg) scale(.965); }
-        .musinho-pose-pensando { transform:translateX(-50%) rotate(1.4deg) scale(.99); }
-        .musinho-pose-falando { transform:translateX(-50%) translateY(-1px) scale(1.015); }
-        .musinho-flutua { animation:musinho-flutua 2.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .musinho-ponto, .musinho-halo, .musinho-flutua { animation: none; }
-          .musinho-sprite, .musinho-palco { transition: none; }
+          .musinho-ponto, .musinho-halo { animation: none; }
+          .musinho-palco { transition: none; }
         }
       `}</style>
 
@@ -243,18 +226,7 @@ export default function MusinhoChat() {
           className="fixed right-3 z-40 flex flex-col items-center gap-1 bottom-[calc(148px+env(safe-area-inset-bottom,0px))] sm:right-4 sm:bottom-[calc(86px+env(safe-area-inset-bottom,0px))]"
         >
           <span className="musinho-palco relative block h-14 w-14 overflow-hidden rounded-full bg-[#071018] sm:h-[72px] sm:w-[72px]">
-            <span className="musinho-halo absolute inset-0" aria-hidden="true" />
-            {(Object.keys(SPRITES) as Humor[]).map((pose) => (
-              <img
-                key={pose}
-                src={SPRITES[pose]}
-                alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
-                aria-hidden={pose !== humorAtual}
-                className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[2px] left-1/2 h-[52px] w-auto max-w-none -translate-x-1/2 object-contain sm:bottom-[2px] sm:h-[68px] ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
-                loading="lazy"
-                draggable={false}
-              />
-            ))}
+            <MusinhoAurora estado={estadoAurora} tamanho={72} className="absolute inset-0 h-full w-full" />
           </span>
           <span className="rounded-full bg-[#008069] px-2 py-0.5 text-[10px] font-bold text-white shadow">
             Musinho
@@ -277,17 +249,7 @@ export default function MusinhoChat() {
           {/* Cabeçalho estilo WhatsApp */}
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
             <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
-              <span className="musinho-halo absolute inset-0" aria-hidden="true" />
-              {(Object.keys(SPRITES) as Humor[]).map((pose) => (
-                <img
-                  key={pose}
-                  src={SPRITES[pose]}
-                  alt={pose === humorAtual ? `DJ Musinho ${humorInfo.rotulo}` : ''}
-                  aria-hidden={pose !== humorAtual}
-                  className={`musinho-sprite musinho-pose-${humorAtual} absolute bottom-[2px] left-1/2 h-[64px] w-auto max-w-none -translate-x-1/2 object-contain ${pose === humorAtual ? 'opacity-100' : 'opacity-0'}`}
-                  draggable={false}
-                />
-              ))}
+              <MusinhoAurora estado={estadoAurora} tamanho={64} className="absolute inset-0 h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-bold leading-tight text-white">DJ Musinho</p>

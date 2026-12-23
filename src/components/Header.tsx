@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Menu, X, Play, Radio } from 'lucide-react';
 import InstallAppButton from '@/components/InstallAppButton';
+import MusinhoAurora from '@/components/MusinhoAurora';
 import { Link, useNavigate } from 'react-router-dom';import { NAV_LINKS, RADIO } from '@/data/site';
 import { usePlayer } from '@/context/PlayerContext';
 
@@ -103,12 +104,9 @@ export default function Header({ onListenLive }: HeaderProps) {
               }}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-condensed text-base font-semibold uppercase tracking-wider text-white transition hover:bg-emerald-500"
             >
-              <img
-                src={`${import.meta.env.BASE_URL}musinho-avatar-v3.webp`}
-                alt=""
-                className="h-6 w-6 rounded-full object-cover"
-                loading="lazy"
-              />
+              <span className="relative block h-6 w-6 shrink-0 overflow-hidden rounded-full bg-[#071018]">
+                <MusinhoAurora tamanho={24} className="absolute inset-0 h-full w-full" />
+              </span>
               Falar com o DJ Musinho
             </button>
             <button
