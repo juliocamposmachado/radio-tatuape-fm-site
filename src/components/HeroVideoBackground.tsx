@@ -915,8 +915,12 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     // original — vale para 4:3 e 16:9. O espaco que sobra e preenchido
     // pelo fundo desfocado do proprio clipe (camada abaixo), sem barras
     // pretas secas. Pensado para tela cheia (sem barra de navegacao).
-    const rail = width >= 1024 ? 72 : 0;
-    const usableW = Math.max(280, width - rail - 24);
+    // A barra lateral (72px) ja empurra o conteudo no App
+    // (lg:pl-[72px]) e size.width e a largura DESTE wrap, ja sem a
+    // barra. Descontar de novo aqui empurrava o clipe pra direita e
+    // sobrava faixa escura so do lado esquerdo (Julio, 2026-12-23
+    // 19:04, foto no Philips). Centro e o centro do wrap, sem desvio.
+    const usableW = Math.max(280, width - 24);
     const usableH = Math.max(200, height - 72 - 24);
     let frameWidth = usableW;
     let frameHeight = usableW / aspect;
@@ -927,7 +931,7 @@ export default function HeroVideoBackground({ recolhido = false }: { recolhido?:
     return {
       width: `${Math.ceil(frameWidth)}px`,
       height: `${Math.ceil(frameHeight)}px`,
-      left: `calc(50% + ${rail / 2}px)`,
+      left: '50%',
       top: 'calc(50% - 36px)',
     };
   }, [size]);
