@@ -140,7 +140,7 @@ export default function SideRail({ heroRecolhido, onToggleHero }: SideRailProps)
         aria-label="Falar com o DJ Musinho"
         className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:bg-emerald-600/20"
       >
-        <span className="relative block h-7 w-7 overflow-hidden rounded-full bg-[#071018] ring-2 ring-emerald-500/70">
+        <span className="relative block h-7 w-7">
           <MusinhoAurora tamanho={28} className="absolute inset-0 h-full w-full" />
         </span>
         <span className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-400" />

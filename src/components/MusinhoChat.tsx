@@ -198,11 +198,11 @@ export default function MusinhoChat() {
         @keyframes musinho-energia { 0%,100% { opacity:.55; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
         .musinho-ponto { animation: musinho-ponto 1.2s ease-in-out infinite; }
         .musinho-palco {
-          --musinho-cor:${humorInfo.cor};
-          --musinho-brilho:${humorInfo.brilho};
-          border:2px solid var(--musinho-cor);
-          box-shadow:0 0 0 3px color-mix(in srgb, var(--musinho-cor) 24%, transparent), 0 0 12px color-mix(in srgb, var(--musinho-brilho) 55%, transparent), 0 10px 24px rgba(0,0,0,.45);
-          transition:border-color .5s ease, box-shadow .5s ease, background-color .5s ease;
+          /* Sem bordas e sem contorno azul (Julio, 2026-12-23): só a
+             nuvem de eletricidade solta, flutuando sobre o fundo. */
+          border:none;
+          box-shadow:none;
+          background:transparent;
         }
         .musinho-halo {
           /* Brilho contido (jogo dos erros, Julio 2026-12-22): halo
@@ -225,7 +225,7 @@ export default function MusinhoChat() {
           aria-label="Conversar com o DJ Musinho"
           className="fixed right-3 z-40 flex flex-col items-center gap-1 bottom-[calc(148px+env(safe-area-inset-bottom,0px))] sm:right-4 sm:bottom-[calc(86px+env(safe-area-inset-bottom,0px))]"
         >
-          <span className="musinho-palco relative block h-14 w-14 overflow-hidden rounded-full bg-[#071018] sm:h-[72px] sm:w-[72px]">
+          <span className="musinho-palco relative block h-14 w-14 sm:h-[72px] sm:w-[72px]">
             <MusinhoAurora estado={estadoAurora} tamanho={72} className="absolute inset-0 h-full w-full" />
           </span>
           <span className="rounded-full bg-[#008069] px-2 py-0.5 text-[10px] font-bold text-white shadow">
@@ -248,7 +248,7 @@ export default function MusinhoChat() {
         >
           {/* Cabeçalho estilo WhatsApp */}
           <div className="flex items-center gap-3 bg-[#008069] px-3 py-2">
-            <div className="musinho-palco relative h-[68px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-[#071018]" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
+            <div className="musinho-palco relative h-[68px] w-[58px] shrink-0" aria-label={`DJ Musinho ${humorInfo.rotulo}`}>
               <MusinhoAurora estado={estadoAurora} tamanho={64} className="absolute inset-0 h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
