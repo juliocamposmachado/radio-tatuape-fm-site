@@ -98,7 +98,7 @@ export const SOCIAL_LINKS = [
   { key: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/musedojulio/', handle: '@musedojulio' },
   { key: 'threads', label: 'Threads', href: 'https://www.threads.com/@radiotatuapefm', handle: '@radiotatuapefm' },
   { key: 'facebook', label: 'Facebook', href: 'https://facebook.com/100002240887917', handle: 'Julio Cesar Campos Machado' },
-  { key: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@JulioCamposMachado', handle: '@JulioCamposMachado' },
+  { key: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@radiotatuapefm', handle: '@radiotatuapefm' },
   { key: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/5511970603441', handle: '+55 11 97060-3441' },
   { key: 'grupo', label: 'Grupo de Ouvintes', href: 'https://chat.whatsapp.com/J8dDqBteO91KJsSu6Xlb3f', handle: 'Tatuapé FM🤘 Nitro Rádio' },
 ];

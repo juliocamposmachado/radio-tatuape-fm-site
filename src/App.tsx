@@ -45,6 +45,9 @@ const Roadmap = React.lazy(() => import('@/components/Roadmap'));
 // total — só carrega quando o ouvinte toca no botão de clipes na
 // barra do player. Zero peso para quem não abre.
 const SessaoClipe = React.lazy(() => import('@/components/SessaoClipe'));
+// Playlists do YouTube (Julio, 2026-12-23: só as 6 de rock): chunk
+// separado abaixo da primeira tela; capas com loading preguiçoso.
+const PlaylistsYouTube = React.lazy(() => import('@/components/PlaylistsYouTube'));
 
 // Gate genérico de seção lazy (correção 2026-12-22, relato do Julio:
 // "achei o botão, mas não tem conteúdo"). Causa: a rolagem disparava
@@ -213,6 +216,19 @@ function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
         <ListenStrip />        <Jukebox />        <NewsSection />        <RequestSong />        <PromoSection />
 
         <Genres />
+
+        <React.Suspense
+          fallback={
+            <section id="playlists-youtube" className="py-20 sm:py-28" aria-live="polite">
+              <div className="container-rock text-center">
+                <p className="section-eyebrow">Laboratório de Ouvintes</p>
+                <p className="mt-3 text-white/70">Carregando playlists…</p>
+              </div>
+            </section>
+          }
+        >
+          <PlaylistsYouTube />
+        </React.Suspense>
 
         {/* YouTube auto-player + Lyrics section */}
         <section id="player-youtube" className="py-20 sm:py-28">
