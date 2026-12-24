@@ -68,9 +68,10 @@ export function ConsentStep({ onDone }: { onDone: () => void }) {
       </h3>
       <p className="mt-2 text-sm leading-relaxed text-white/70">
         Permitir que a Rádio Tatuapé FM registre suas interações neste site
-        (tempo ouvindo, música tocando, cliques e rolagem) para melhorar a
-        programação? Nada além disso é coletado, e você pode mudar de ideia
-        quando quiser.
+        (tempo ouvindo, música tocando, cliques, rolagem e o país aproximado
+        pelo navegador, para o contador de audiência mundial) para melhorar a
+        programação? Seu IP e o seu local nunca são coletados, e você pode
+        mudar de ideia quando quiser.
       </p>
       <div className="mt-6 flex flex-col gap-3">
         <button

@@ -2,6 +2,7 @@ import { Radio, MapPin } from 'lucide-react';
 import { RADIO, NAV_LINKS } from '@/data/site';
 import AgradecimentoMeta from './AgradecimentoMeta';
 import SeloSentinela from './SeloSentinela';
+import AudienciaPaises from './AudienciaPaises';
 
 export default function Footer() {
   function handleNav(href: string) {
@@ -70,6 +71,9 @@ export default function Footer() {
 
         {/* Selo Sentinela Anti-Golpe (ver SeloSentinela.tsx) */}
         <SeloSentinela />
+
+        {/* Contador público de audiência por país (ver AudienciaPaises.tsx) */}
+        <AudienciaPaises />
 
         <div className="mt-12 border-t border-white/10 pt-6 text-center">
           <p className="text-sm text-white/50">
