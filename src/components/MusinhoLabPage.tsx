@@ -138,6 +138,101 @@ function pensar(pergunta: string): Resultado {
   };
 }
 
+const RODADAS_TURING = [
+  'Quem é você?',
+  'O que é grave aqui na rádio?',
+  'Quanto custa pedir música na jukebox?',
+  'Faz uma vinheta do bloco da noite',
+  'Por que rock progressivo combina com a madrugada?',
+  'Você está vivo?',
+];
+
+function TesteTuring() {
+  const [rodada, setRodada] = useState(0);
+  const [voto, setVoto] = useState<'humano' | 'maquina' | null>(null);
+  const [acertos, setAcertos] = useState(0);
+  const [terminou, setTerminou] = useState(false);
+  const pergunta = RODADAS_TURING[rodada];
+  const resultado = useMemo(() => pensar(pergunta), [pergunta]);
+
+  const votar = (v: 'humano' | 'maquina') => {
+    if (voto) return;
+    setVoto(v);
+    // A fonte é sempre o cérebro novo (máquina): acertou quem votou máquina.
+    if (v === 'maquina') setAcertos((a) => a + 1);
+  };
+  const proxima = () => {
+    if (rodada + 1 >= RODADAS_TURING.length) setTerminou(true);
+    else {
+      setRodada(rodada + 1);
+      setVoto(null);
+    }
+  };
+  const reiniciar = () => {
+    setRodada(0);
+    setVoto(null);
+    setAcertos(0);
+    setTerminou(false);
+  };
+
+  return (
+    <section className="mb-8 rounded-2xl bg-zinc-900 p-5 ring-1 ring-red-500/30">
+      <h2 className="mb-1 text-xl font-black">Teste de Turing da casa</h2>
+      <p className="mb-4 text-sm text-zinc-400">
+        Leia a resposta sem saber o caminho e vote: pareceu humano ou máquina? Depois a gente revela
+        quem respondeu e por onde. A fonte é sempre o cérebro novo em teste.
+      </p>
+      {terminou ? (
+        <div>
+          <p className="mb-3 text-lg">
+            Você identificou a máquina em <strong>{acertos} de {RODADAS_TURING.length}</strong> rodadas.
+            {acertos <= RODADAS_TURING.length / 2
+              ? ' O cérebro novo te enganou na maioria — passou no seu Turing.'
+              : ' Você pegou a máquina na maioria — ainda não passou no seu Turing.'}
+          </p>
+          <button type="button" onClick={reiniciar} className="rounded-xl bg-red-600 px-4 py-2 font-bold text-white hover:bg-red-500">
+            Jogar de novo
+          </button>
+        </div>
+      ) : (
+        <div>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-zinc-500">
+            Rodada {rodada + 1} de {RODADAS_TURING.length}
+          </p>
+          <p className="mb-2 text-zinc-400">Pergunta: <span className="text-zinc-100">{pergunta}</span></p>
+          <p className="mb-4 rounded-xl bg-zinc-950 p-4 text-lg leading-relaxed ring-1 ring-white/10">
+            {resultado.acordou
+              ? 'Essa eu vou pensar com calma e já te respondo…'
+              : resultado.resposta}
+          </p>
+          {!voto ? (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => votar('humano')} className="rounded-xl bg-zinc-800 px-4 py-2 font-bold ring-1 ring-white/10 hover:bg-zinc-700">
+                Parece humano
+              </button>
+              <button type="button" onClick={() => votar('maquina')} className="rounded-xl bg-zinc-800 px-4 py-2 font-bold ring-1 ring-white/10 hover:bg-zinc-700">
+                Parece máquina
+              </button>
+            </div>
+          ) : (
+            <div>
+              <p className="mb-3 text-sm text-zinc-300">
+                Era <strong>máquina</strong> — caminho do maestro: {resultado.caminho}
+                {resultado.acordou
+                  ? '. Pergunta aberta: iria para a fila do cérebro 3B, por isso a espera.'
+                  : `, respondido em ${resultado.tempoMs.toFixed(2)} ms sem acordar o cérebro.`}
+              </p>
+              <button type="button" onClick={proxima} className="rounded-xl bg-red-600 px-4 py-2 font-bold text-white hover:bg-red-500">
+                {rodada + 1 >= RODADAS_TURING.length ? 'Ver o resultado' : 'Próxima rodada'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 const EXEMPLOS = [
   'Quem é você?',
   'Quanto custa pedir música na jukebox?',
@@ -253,6 +348,8 @@ export default function MusinhoLabPage() {
             )}
           </section>
         )}
+
+        <TesteTuring />
 
         <h2 className="mb-3 text-xl font-black">Os 7 motores</h2>
         <ol className="mb-8 space-y-2">
