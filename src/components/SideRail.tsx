@@ -12,6 +12,7 @@ import {
   Headphones,
   Images,
   MessageCircle,
+  FlaskConical,
   Download,
   Eye,
   EyeOff,
@@ -146,6 +147,25 @@ export default function SideRail({ heroRecolhido, onToggleHero }: SideRailProps)
         <span className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
         <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
           Falar com o DJ Musinho
+        </span>
+      </button>
+
+      {/* Musinho Lab (Julio, 2026-12-23): botão logo abaixo do chat,
+          para testar o cérebro novo numa página separada, sem mexer
+          no site nem no Musinho oficial. */}
+      <button
+        type="button"
+        onClick={() => go({ label: 'Musinho Lab (teste)', icon: FlaskConical, route: '/musinho-lab' })}
+        aria-label="Musinho Lab — cérebro novo em teste"
+        className={`group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+          location.pathname === '/musinho-lab'
+            ? 'bg-emerald-600 text-white'
+            : 'text-emerald-400 hover:bg-emerald-600/20'
+        }`}
+      >
+        <FlaskConical className="h-5 w-5" />
+        <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+          Musinho Lab (teste)
         </span>
       </button>
 

@@ -48,6 +48,10 @@ const SessaoClipe = React.lazy(() => import('@/components/SessaoClipe'));
 // Playlists do YouTube (Julio, 2026-12-23: só as 6 de rock): chunk
 // separado abaixo da primeira tela; capas com loading preguiçoso.
 const PlaylistsYouTube = React.lazy(() => import('@/components/PlaylistsYouTube'));
+// Musinho Lab (Julio, 2026-12-23): página separada do cérebro novo em
+// teste (maestro + motores + verbetes). Chunk sob demanda: só carrega
+// quem entra em /musinho-lab; a vitrine não pesa nada a mais.
+const MusinhoLabPage = React.lazy(() => import('@/components/MusinhoLabPage'));
 
 // Gate genérico de seção lazy (correção 2026-12-22, relato do Julio:
 // "achei o botão, mas não tem conteúdo"). Causa: a rolagem disparava
@@ -301,7 +305,16 @@ export default function App() {
             <Route path="/" element={<HomePage heroRecolhido={heroRecolhido} />} />
             <Route path="/musica/:artistSlug/:trackSlug" element={<SongPageWrapper />} />
             <Route path="/artista/:artistSlug" element={<ArtistPageWrapper />} />
-            <Route path="/aovivo" element={<LivePage />} />            <Route path="*" element={<HomePage heroRecolhido={heroRecolhido} />} />
+            <Route path="/aovivo" element={<LivePage />} />
+            <Route
+              path="/musinho-lab"
+              element={
+                <React.Suspense fallback={null}>
+                  <MusinhoLabPage />
+                </React.Suspense>
+              }
+            />
+            <Route path="*" element={<HomePage heroRecolhido={heroRecolhido} />} />
           </Routes>
           </div>
           {/* Configuração de som: boas-vindas na primeira visita +
