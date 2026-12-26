@@ -1,62 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Disc3, RefreshCw, Trophy } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
+import { Headphones, RefreshCw } from 'lucide-react';
 
-interface TopTrack {
-  slug: string;
-  title_display: string;
-  artist_display: string;
-  cover_url: string | null;
-  play_count: number;
-  artistSlug: string;
+/**
+ * Medidor de ouvintes por origem (Julio, 2026-12-26): substitui o
+ * espaco das "Mais Tocadas". Conta quem esta conectado ao stream
+ * agora, separado por onde entrou (site, Alexa, TuneIn/diretorios,
+ * outros aplicativos). Conexoes internas da casa e robos ficam fora.
+ */
+const ORIGENS_URL =
+  'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/analytics/origens';
+
+interface Origens {
+  site: number;
+  alexa: number;
+  diretorios: number;
+  outros: number;
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const LINHAS: Array<{ chave: keyof Origens; rotulo: string; detalhe: string }> = [
+  { chave: 'site', rotulo: 'Site', detalhe: 'Ouvindo pelo site da rádio' },
+  { chave: 'alexa', rotulo: 'Alexa', detalhe: 'Echo e dispositivos Amazon' },
+  { chave: 'diretorios', rotulo: 'TuneIn e diretórios', detalhe: 'Aplicativos de rádio' },
+  { chave: 'outros', rotulo: 'Outros aplicativos', detalhe: 'Demais tocadores' },
+];
 
 export default function TopTracks() {
-  const [tracks, setTracks] = useState<TopTrack[]>([]);
+  const [origens, setOrigens] = useState<Origens | null>(null);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [unavailable, setUnavailable] = useState(false);
 
   const load = useCallback(async () => {
-    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-      setUnavailable(true);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
     try {
-      const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      const { data, error } = await supabase
-        .from('tracks')
-        .select('slug, title_display, artist_display, cover_url, play_count, artists(slug)')
-        .order('play_count', { ascending: false })
-        .limit(10);
-      if (error || !data) {
-        setUnavailable(true);
-        setTracks([]);
-      } else {
-        setUnavailable(false);
-        setTracks(
-          (data as Array<Record<string, unknown>>).map((row) => {
-            const artists = row.artists as { slug?: string } | Array<{ slug?: string }> | null;
-            const artistSlug = Array.isArray(artists) ? artists[0]?.slug || '' : artists?.slug || '';
-            return {
-              slug: String(row.slug || ''),
-              title_display: String(row.title_display || ''),
-              artist_display: String(row.artist_display || ''),
-              cover_url: (row.cover_url as string | null) || null,
-              play_count: Number(row.play_count || 0),
-              artistSlug,
-            };
-          }),
-        );
-      }
+      const r = await fetch(ORIGENS_URL, { cache: 'no-store' });
+      const d = await r.json();
+      setOrigens(d.origens as Origens);
+      setTotal(Number(d.total_ouvintes || 0));
     } catch {
-      setUnavailable(true);
-      setTracks([]);
+      setOrigens(null);
     } finally {
       setLoading(false);
     }
@@ -64,100 +44,63 @@ export default function TopTracks() {
 
   useEffect(() => {
     load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
   }, [load]);
 
   return (
     <section id="mais-tocadas" className="py-20 sm:py-28">
       <div className="container-rock">
         <div className="text-center">
-          <p className="section-eyebrow">Ranking da casa</p>
-          <h2 className="section-title mt-2">MAIS TOCADAS</h2>
+          <p className="section-eyebrow">Audiência ao vivo</p>
+          <h2 className="section-title mt-2">OUVINTES POR ORIGEM</h2>
           <p className="mx-auto mt-4 max-w-2xl text-white/60">
-            As faixas que mais giraram na Rádio Tatuapé FM, contadas
-            automaticamente a cada música que toca.
+            Quem está ouvindo a Rádio Tatuapé FM agora, separado por onde
+            entrou — o mesmo stream, contado de verdade.
           </p>
           <button
             onClick={load}
             className="mt-4 inline-flex items-center gap-2 font-condensed text-sm uppercase tracking-wider text-white/50 transition hover:text-rock-red-bright"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Atualizar ranking
+            Atualizar medidor
           </button>
         </div>
 
         <div className="mx-auto mt-12 max-w-2xl space-y-4">
-          {loading ? (
-            <>
-              <p className="text-center font-condensed text-lg text-white/40">
-                Carregando o ranking...
+          <div className="flex items-center gap-4 rounded-2xl border border-rock-gold/30 bg-rock-black/30 p-4">
+            <Headphones className="h-10 w-10 shrink-0 text-rock-gold" />
+            <div className="min-w-0 flex-1">
+              <p className="font-condensed text-lg uppercase tracking-wide text-white">
+                Ouvintes agora
               </p>
-              {/* Esqueletos com a mesma altura das linhas reais: a página não pula quando o ranking chega */}
-              {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} aria-hidden="true" className="flex items-center gap-4 rounded-2xl border border-white/5 bg-rock-black/30 p-4">
-                  <span className="w-10 shrink-0 text-center font-display text-4xl leading-none text-white/10">{i + 1}</span>
-                  <div className="h-12 w-12 shrink-0 rounded-lg bg-white/5" />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="h-4 w-2/3 rounded bg-white/5" />
-                    <div className="h-3.5 w-1/3 rounded bg-white/5" />
-                  </div>
-                </div>
-              ))}
-            </>
-          ) : unavailable || tracks.length === 0 ? (
-            <p className="text-center font-condensed text-lg text-white/40">
-              Ranking em formação — volte em breve para ver as campeãs da casa.
-            </p>
-          ) : (
-            tracks.map((track, i) => {
-              const inner = (
-                <>
-                  <span
-                    className={`w-10 shrink-0 text-center font-display text-4xl leading-none tracking-wide ${
-                      i === 0
-                        ? 'text-rock-gold [text-shadow:0_0_20px_rgba(201,162,39,0.6)]'
-                        : 'text-rock-red-bright [text-shadow:0_0_18px_rgba(225,6,0,0.55)]'
-                    }`}
-                  >
-                    {i === 0 ? <Trophy className="mx-auto h-8 w-8" /> : i + 1}
-                  </span>
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rock-metal bg-rock-black">
-                    {track.cover_url ? (
-                      <img
-                        src={track.cover_url}
-                        alt={track.artist_display}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <Disc3 className="h-5 w-5 text-white/20" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-condensed text-base text-white">
-                      {track.title_display}
-                    </p>
-                    <p className="truncate text-sm text-white/50">{track.artist_display}</p>
-                  </div>
-                  <span className="shrink-0 font-condensed text-sm text-rock-gold">
-                    {track.play_count}x
-                  </span>
-                </>
-              );
-              const className =
-                'flex items-center gap-4 rounded-xl border border-white/10 bg-rock-graphite/80 px-5 py-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-rock-red/50 hover:shadow-glow';
-              return track.artistSlug && track.slug ? (
-                <Link key={`${track.slug}-${i}`} to={`/musica/${track.artistSlug}/${track.slug}`} className={className}>
-                  {inner}
-                </Link>
-              ) : (
-                <div key={`${track.slug}-${i}`} className={className}>
-                  {inner}
-                </div>
-              );
-            })
-          )}
+              <p className="text-sm text-white/50">Total de todos os sites e aplicativos</p>
+            </div>
+            <span className="font-display text-5xl leading-none text-rock-gold [text-shadow:0_0_20px_rgba(201,162,39,0.6)]">
+              {origens ? total : '—'}
+            </span>
+          </div>
+
+          {LINHAS.map((linha) => (
+            <div
+              key={linha.chave}
+              className="flex items-center gap-4 rounded-2xl border border-white/5 bg-rock-black/30 p-4"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-condensed text-lg uppercase tracking-wide text-white">
+                  {linha.rotulo}
+                </p>
+                <p className="text-sm text-white/50">{linha.detalhe}</p>
+              </div>
+              <span className="font-display text-4xl leading-none text-rock-red-bright [text-shadow:0_0_18px_rgba(225,6,0,0.55)]">
+                {origens ? origens[linha.chave] : '—'}
+              </span>
+            </div>
+          ))}
+
+          <p className="pt-2 text-center text-sm text-white/40">
+            Medidor da casa, por Julio Cesar Campos Machado — atualiza a cada 30 segundos.
+          </p>
         </div>
       </div>
     </section>

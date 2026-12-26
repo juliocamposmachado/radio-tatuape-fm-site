@@ -46,7 +46,7 @@ export const NAV_LINKS = [
   { label: 'Pedidos', href: '#pedidos' },
   { label: 'Jukebox', href: '#jukebox' },
   { label: 'Programação', href: '#programacao' },
-  { label: 'Mais Tocadas', href: '#mais-tocadas' },
+  { label: 'Ouvintes', href: '#mais-tocadas' },
   { label: 'Sobre', href: '#sobre' },
   { label: 'Onde Ouvir', href: '#onde-ouvir' },
   { label: 'Contato', href: '#contato' },

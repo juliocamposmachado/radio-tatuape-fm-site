@@ -34,7 +34,7 @@ const ITEMS: RailItem[] = [
   { label: 'Ao Vivo', icon: Radio, route: '/aovivo', highlight: true },
   { label: 'Ouvir Agora', icon: Play, sectionId: 'radio' },
   { label: 'Programação', icon: CalendarClock, sectionId: 'programacao' },
-  { label: 'Mais Tocadas', icon: Trophy, sectionId: 'mais-tocadas' },
+  { label: 'Ouvintes', icon: Headphones, sectionId: 'mais-tocadas' },
   { label: 'Notícias', icon: Newspaper, sectionId: 'noticias' },
   { label: 'Equipe', icon: Users, sectionId: 'equipe' },
   { label: 'Pedir Música', icon: Music4, sectionId: 'pedidos' },
