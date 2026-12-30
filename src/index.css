@@ -3,6 +3,43 @@
 @tailwind utilities;
 
 @layer base {
+  /* Falkon/QtWebEngine (Julio, 2026-12-30): o preflight do Tailwind
+     põe -webkit-appearance: button, e o Qt pinta o botão nativo
+     claro ignorando o fundo transparente — todo botão sem fundo
+     sólido virava um retângulo branco no Falkon do Linux.
+     appearance: none mata o botão nativo; quem tem classe de cor
+     continua com a cor (a classe vence esta regra geral). */
+  :root {
+    color-scheme: dark;
+  }
+
+  button {
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: transparent;
+  }
+
+  /* Bolinha do slider de volume: sem estilo nativo claro. */
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #e10600;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+  }
+
+  input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #e10600;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+  }
+
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
