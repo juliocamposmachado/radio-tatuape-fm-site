@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-rout
 import { PlayerProvider, usePlayer } from '@/context/PlayerContext';
 import { SyncClockProvider } from '@/context/SyncClockContext';
 import { useTrackRegistration } from '@/hooks/useTrackRegistration';
+import { useParallaxSuave } from '@/hooks/useParallaxSuave';
 import { useSeo, BASE_URL } from '@/hooks/useSeo';
 import { RADIO } from '@/data/site';
 import Header from '@/components/Header';
@@ -171,6 +172,7 @@ function ChatDeferred() {
 function HomePage({ heroRecolhido }: { heroRecolhido: boolean }) {
   const [modalOpen, setModalOpen] = useState(false);
   useTrackRegistration();
+  useParallaxSuave();
 
   useSeo({
     title: `${RADIO.name} — Classic Rock, Hard Rock e Heavy Metal`,

@@ -375,3 +375,55 @@ html[data-radio-desktop-app="1"] .blur-\[130px\] {
     padding-bottom: 0.5rem;
   }
 }
+
+/* Parallax suave das seções (Julio, 2026-12-30): o brilho de fundo
+   de cada seção anda um pouco mais devagar que o conteúdo ao rolar
+   (variável --parallax-desloc, atualizada por useParallaxSuave com
+   um único listener passivo + rAF) e os títulos entram com subida
+   suave + fade. Só transform/opacity; sem scroll hijacking.
+   A classe .parallax-ativo só existe com JS e sem reduced-motion,
+   então sem JS o conteúdo nasce visível. */
+main section {
+  position: relative;
+  isolation: isolate;
+}
+main section::before {
+  content: '';
+  position: absolute;
+  inset: -48px 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 42% at 18% 30%, rgba(225, 6, 0, 0.07), transparent 70%),
+    radial-gradient(ellipse 45% 38% at 85% 72%, rgba(201, 162, 39, 0.05), transparent 70%);
+  transform: translate3d(0, var(--parallax-desloc, 0px), 0);
+}
+/* Hero já tem fundo próprio animado; sem camada extra por cima. */
+main section.hero-section::before {
+  content: none;
+}
+html.parallax-ativo .section-title,
+html.parallax-ativo .section-eyebrow {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+html.parallax-ativo .section-title.parallax-visivel,
+html.parallax-ativo .section-eyebrow.parallax-visivel {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  main section::before {
+    transform: none;
+  }
+  html.parallax-ativo .section-title,
+  html.parallax-ativo .section-eyebrow {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+html[data-radio-desktop-app="1"] main section::before {
+  content: none;
+}
