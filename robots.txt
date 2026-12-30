@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://juliocamposmachado.github.io/radio-tatuape-fm-site/sitemap.xml

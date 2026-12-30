@@ -1,0 +1,62 @@
+{
+  "source": "/home/hatch/workspace/radio-tatuape-fm/sprites-v3/media-generation-create-one-professional-charac-0-e63238e1-3dc2-4c1a-84e3-78b6a8fedc0c.webp",
+  "key_rgb": [
+    255,
+    2,
+    233
+  ],
+  "canvas": [
+    512,
+    768
+  ],
+  "feather_px": 1.6,
+  "despill": 1.0,
+  "anchor": "bottom-center (feet)",
+  "frames": {
+    "neutro": {
+      "file": "neutro.png",
+      "source_box": [
+        53,
+        104,
+        354,
+        952
+      ]
+    },
+    "animado": {
+      "file": "animado.png",
+      "source_box": [
+        394,
+        70,
+        804,
+        948
+      ]
+    },
+    "timido": {
+      "file": "timido.png",
+      "source_box": [
+        900,
+        140,
+        1147,
+        948
+      ]
+    },
+    "pensando": {
+      "file": "pensando.png",
+      "source_box": [
+        1230,
+        112,
+        1527,
+        954
+      ]
+    },
+    "falando": {
+      "file": "falando.png",
+      "source_box": [
+        1528,
+        121,
+        1984,
+        961
+      ]
+    }
+  }
+}
