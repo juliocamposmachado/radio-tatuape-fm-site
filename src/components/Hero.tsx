@@ -129,7 +129,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         <p className="section-eyebrow animate-fadeUp">São Paulo • Brasil</p>
 
         <h1 className="hero-title title-glow mt-4 font-display text-6xl leading-none tracking-wide text-white animate-fadeUp sm:text-7xl md:text-8xl lg:text-9xl">
-          RÁDIO TATUAPÉ FM
+          RÁDIO TATUAPÉ <span className="whitespace-nowrap">FM</span>
         </h1>
 
         <p className="hero-subtitle mt-4 font-condensed text-lg uppercase tracking-[0.3em] text-rock-gold animate-fadeUp sm:text-xl">
@@ -137,6 +137,11 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
         </p>
 
         <Suspense fallback={null}><NatalSelinho /></Suspense>
+        {/* Crédito do criador na vitrine (Julio, 2027-01-01): legível,
+            sem ficar minúsculo/apagado no celular. */}
+        <p className="hero-credito mt-3 font-condensed text-base uppercase tracking-[0.18em] text-white/85 [text-shadow:0_1px_10px_rgba(0,0,0,0.8)] animate-fadeUp">
+          Criada por <span className="font-bold text-rock-gold">Julio Cesar Campos Machado</span>
+        </p>
 
         <p className="hero-desc mt-6 max-w-2xl text-base text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.65)] animate-fadeUp sm:text-lg">
           Dos anos 70 aos anos 90. Dos grandes clássicos às raridades. Das guitarras
@@ -233,6 +238,7 @@ export default function Hero({ onListenLive, recolhido }: HeroProps) {
           </span>
           <Equalizer active={isPlaying} bars={5} className="h-6" />
         </div>
+
       </div>
 
     </section>

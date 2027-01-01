@@ -9,7 +9,11 @@
  * Só CSS (opacity/transform), sem biblioteca e sem rAF: desempenho
  * primeiro. Respeita prefers-reduced-motion (ver index.css).
  */
-export const NATAL_ATIVO = true;
+// Natal passou (Julio aprovou a correção da vitrine em 2027-01-01):
+// decoração desligada — luzinhas sobre "SÃO PAULO • BRASIL", selinho
+// "Feliz Natal", neve e gorro somem. Para o próximo Natal, voltar
+// para true.
+export const NATAL_ATIVO = false;
 
 const CORES_LED = ['#ff3b30', '#ffc21e', '#2ecc71', '#3d9bff'];
 
