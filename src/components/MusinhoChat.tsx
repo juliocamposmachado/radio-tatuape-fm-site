@@ -12,6 +12,14 @@ import MusinhoAurora, { type EstadoAurora } from '@/components/MusinhoAurora';
 
 const API = 'https://muse-ubuntu-24-04-pc-q35-ich9-2009.tail271564.ts.net/api/musinho';
 
+/**
+ * Botão flutuante do Musinho desligado por ordem do Julio (2027-01-01:
+ * "tira o botão flutuante do musinho site"). O chat continua existindo e
+ * abre pelo menu do topo e pela barra lateral (evento musinho:abrir-chat).
+ * Para religar o botão: trocar false por true aqui e publicar.
+ */
+const BOTAO_FLUTUANTE_ATIVO = false;
+
 type Humor = 'neutro' | 'animado' | 'timido' | 'pensando' | 'falando';
 
 const HUMOR_INFO: Record<Humor, { cor: string; brilho: string; rotulo: string }> = {
@@ -218,8 +226,10 @@ export default function MusinhoChat() {
         }
       `}</style>
 
-      {/* Botão flutuante (acima da barra do player, nunca a cobre) */}
-      {!aberto && (
+      {/* Botão flutuante (acima da barra do player, nunca a cobre).
+          Desligado em 2027-01-01 por ordem do Julio — ver
+          BOTAO_FLUTUANTE_ATIVO no topo deste arquivo. */}
+      {BOTAO_FLUTUANTE_ATIVO && !aberto && (
         <button
           onClick={abrir}
           aria-label="Conversar com o DJ Musinho"
